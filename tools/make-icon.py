@@ -7,6 +7,8 @@ The mark is "play, then the next one": a play triangle followed by a bar, white 
 violet-to-teal tile. Sizes of 32 px and under use a bolder drawing with no shadow so the
 shape survives in the taskbar and the title bar. Needs Pillow.
 """
+import io
+import struct
 from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -79,15 +81,54 @@ def draw(bold):
     return art
 
 
+def bmp_frame(image):
+    """An icon frame as a classic 32-bit bitmap: header, BGRA rows bottom-up, then the 1-bit mask."""
+    width, height = image.size
+    pixels = image.convert("RGBA").load()
+    header = struct.pack("<IiiHHIIiiII", 40, width, height * 2, 1, 32, 0, 0, 0, 0, 0, 0)
+    colour, mask = bytearray(), bytearray()
+    mask_stride = ((width + 31) // 32) * 4
+    for y in range(height - 1, -1, -1):
+        row = bytearray(mask_stride)
+        for x in range(width):
+            r, g, b, a = pixels[x, y]
+            colour += bytes((b, g, r, a))
+            if a == 0:
+                row[x // 8] |= 0x80 >> (x % 8)
+        mask += row
+    return header + colour + mask
+
+
+def write_ico(path, frames):
+    """Writes the .ico by hand. Pillow stores every size as PNG. Windows wants classic bitmaps
+    below 256 px, and some icon readers, such as Chrome's sandboxed one for its downloads list,
+    cannot decode a PNG frame and show the generic program icon instead. So: bitmaps for the
+    small sizes, PNG for 256 px only."""
+    blobs = []
+    for size, image in frames:
+        if size >= 256:
+            buffer = io.BytesIO()
+            image.save(buffer, "PNG")
+            blobs.append(buffer.getvalue())
+        else:
+            blobs.append(bmp_frame(image))
+    out = bytearray(struct.pack("<HHH", 0, 1, len(frames)))
+    offset = 6 + 16 * len(frames)
+    for (size, _), blob in zip(frames, blobs):
+        side = 0 if size >= 256 else size
+        out += struct.pack("<BBBBHHII", side, side, 0, 0, 1, 32, len(blob), offset)
+        offset += len(blob)
+    for blob in blobs:
+        out += blob
+    Path(path).write_bytes(out)
+
+
 def main():
     ASSETS.mkdir(parents=True, exist_ok=True)
     fine, bold = draw(bold=False), draw(bold=True)
     frames = {size: (bold if size <= 32 else fine).resize((size, size), Image.LANCZOS) for size in SIZES}
 
-    frames[256].save(
-        ASSETS / "offplay.ico",
-        sizes=[(s, s) for s in SIZES],
-        append_images=[frames[s] for s in SIZES if s != 256])
+    write_ico(ASSETS / "offplay.ico", [(s, frames[s]) for s in SIZES])
     fine.resize((512, 512), Image.LANCZOS).save(ROOT / "docs" / "offplay-icon.png")
     for density, size in LAUNCHER.items():
         folder = ANDROID / f"mipmap-{density}"

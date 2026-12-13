@@ -9,7 +9,7 @@
 # A test install keeps its own name, Start-menu entry and data:
 #   tools\package.ps1 -Version 0.9.0 -PackId OffPlayQA -UpdateSource <folder> -DataDir '%TEMP%\offplay-qa-install'
 param(
-    [string]$Version = '1.0.1',
+    [string]$Version = '1.0.2',
     [string]$PackId = 'OffPlay',
     [string]$UpdateSource = '',
     [string]$DataDir = '',

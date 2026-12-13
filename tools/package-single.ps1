@@ -7,7 +7,7 @@
 # seconds); later starts reuse them. It keeps its data where the installed copy does
 # (%APPDATA%\OffPlay, or OFFPLAY_DATA_DIR), and it does not update itself.
 param(
-    [string]$Version = '1.0.1'
+    [string]$Version = '1.0.2'
 )
 
 $ErrorActionPreference = 'Stop'
