@@ -1,0 +1,445 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="OffPlay.Shell.Views.OverlayWindow"
+        WindowDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="{x:Null}"
+        ShowInTaskbar="False"
+        CanResize="False"
+        Title="OffPlay Overlay">
+
+    <Window.Styles>
+        <!-- Control-bar buttons: flat, never take keyboard focus (keys belong to the player). -->
+        <Style Selector="Button.bar">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="MinWidth" Value="42" />
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.glyph">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons,Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="17" />
+        </Style>
+        <Style Selector="Button.menuitem">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="Slider.bar">
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+        <!-- Library cards and rows: the whole card is the button. -->
+        <Style Selector="Button.card">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="8" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+        </Style>
+        <Style Selector="Button.home">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14,7" />
+        </Style>
+        <!-- The card or button the arrow keys are on (they take no keyboard focus: keys belong to the player). -->
+        <Style Selector="Button.card.selected">
+            <Setter Property="BorderBrush" Value="#FF8A3D" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="Padding" Value="6" />
+        </Style>
+        <Style Selector="Button.home.selected">
+            <Setter Property="BorderBrush" Value="#FF8A3D" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="#F0387B" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="20,9" />
+        </Style>
+    </Window.Styles>
+
+    <!-- The root is painted with an invisible (alpha 1/255) brush so the whole video area
+         belongs to this window: click to pause, double-click for fullscreen, wheel for volume,
+         and pointer movement to bring the controls back. mpv renders beneath it. -->
+    <Panel x:Name="RootPanel" Background="#01000000">
+
+        <!-- Title, top left; fades with the control bar. -->
+        <Border x:Name="TitleBar"
+                IsVisible="False"
+                IsHitTestVisible="False"
+                VerticalAlignment="Top"
+                Padding="24,16,90,36">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                    <GradientStop Color="#C0000000" Offset="0" />
+                    <GradientStop Color="#00000000" Offset="1" />
+                </LinearGradientBrush>
+            </Border.Background>
+            <StackPanel Spacing="2">
+                <TextBlock x:Name="TitleText" FontSize="18" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="TitleDetailText" FontSize="13" Foreground="White" Opacity="0.75" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+        </Border>
+
+        <!-- Shown when nothing is playing: at start, after the last episode, after Cancel or Stop. -->
+        <Border x:Name="IdleCard"
+                IsVisible="False"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                MaxWidth="780"
+                Background="#F0141418"
+                CornerRadius="12"
+                Padding="30,24"
+                BoxShadow="0 8 24 #66000000">
+            <StackPanel Spacing="14">
+                <TextBlock x:Name="IdleTitle" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" />
+                <TextBlock x:Name="IdleMessage" FontSize="13" Opacity="0.8" TextWrapping="Wrap" TextAlignment="Center" />
+                <WrapPanel HorizontalAlignment="Center" ItemSpacing="10" LineSpacing="10">
+                    <Button x:Name="IdlePreviousButton" Content="Previous episode" Click="OnIdlePreviousClicked" />
+                    <Button x:Name="IdleReplayButton" Content="Play again" Click="OnIdleReplayClicked" />
+                    <Button x:Name="IdleNextButton" Content="Next episode" Click="OnIdleNextClicked" />
+                    <Button x:Name="IdleNextSeasonButton" Content="Next season" IsVisible="False" Click="OnIdleNextSeasonClicked" />
+                    <Button x:Name="IdleLibraryButton" Content="Library" Click="OnIdleLibraryClicked" />
+                    <Button x:Name="IdleOpenButton" Content="Open a video…" Click="OnIdleOpenClicked" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- The library: what the player shows when no folder is open. Opaque, over the (black) video
+             area. Its series, rows and pages are built in OverlayWindow.Home.cs. -->
+        <Border x:Name="HomeView" IsVisible="False" Background="#FF0F0F13">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="28,14,72,10">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Button x:Name="HomeBackButton" Classes="bar glyph" Content="&#xE72B;" IsVisible="False"
+                                AutomationProperties.Name="Back to the library" ToolTip.Tip="Back to the library (Esc)"
+                                Click="OnHomeBackClicked" />
+                        <TextBlock x:Name="HomeHeading" Text="OffPlay" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock x:Name="HomeStatusText" FontSize="12" Opacity="0.6" VerticalAlignment="Center" Margin="8,4,0,0" />
+                    </StackPanel>
+                    <TextBox Grid.Column="1" x:Name="HomeSearchBox"
+                             PlaceholderText="Search your series"
+                             AutomationProperties.Name="Search your series"
+                             MaxWidth="420" MinWidth="160" Margin="24,0" VerticalAlignment="Center"
+                             TextChanged="OnHomeSearchChanged" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button x:Name="HomeAddFolderButton" Classes="home" Content="Add a folder…" ToolTip.Tip="Add a folder of series to the library" Click="OnHomeAddFolderClicked" />
+                        <Button x:Name="HomeOpenButton" Classes="home" Content="Open a video…" ToolTip.Tip="Open a video (Ctrl+O)" Click="OnHomeOpenClicked" />
+                    </StackPanel>
+                </Grid>
+                <ScrollViewer x:Name="HomeScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="HomeContent" Margin="20,4,20,28" Spacing="6" />
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <Border x:Name="UpNextCard"
+                IsVisible="False"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Margin="28"
+                MaxWidth="460"
+                Background="#E8141418"
+                CornerRadius="10"
+                Padding="22,18"
+                BoxShadow="0 8 24 #66000000">
+            <StackPanel Spacing="8">
+                <TextBlock Text="Up next" FontSize="13" Opacity="0.7" />
+                <TextBlock x:Name="UpNextFileName"
+                           FontSize="15"
+                           FontWeight="SemiBold"
+                           TextWrapping="Wrap"
+                           MaxLines="2"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="UpNextCountdown" FontSize="13" Opacity="0.85" />
+                <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,8,0,0">
+                    <Button x:Name="PlayNowButton" Content="Play now" Click="OnPlayNowClicked" />
+                    <Button x:Name="CancelButton" Content="Cancel" Click="OnCancelClicked" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Border x:Name="StillWatchingCard"
+                IsVisible="False"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                MaxWidth="620"
+                Background="#F0141418"
+                CornerRadius="12"
+                Padding="28,22"
+                BoxShadow="0 8 24 #66000000">
+            <StackPanel Spacing="12">
+                <TextBlock Text="Still watching?" FontSize="20" FontWeight="SemiBold" />
+                <TextBlock x:Name="StillWatchingNextName"
+                           FontSize="13"
+                           Opacity="0.75"
+                           TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,10,0,0">
+                    <Button x:Name="ContinueButton" Content="Continue" Click="OnPlayNowClicked" />
+                    <Button x:Name="StopButton" Content="Stop" Click="OnCancelClicked" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Button x:Name="SettingsPill"
+                Classes="bar glyph"
+                Content="&#xE713;"
+                AutomationProperties.Name="Settings"
+                ToolTip.Tip="Settings"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Margin="14"
+                Click="OnSettingsPillClicked" />
+
+        <Border x:Name="SettingsCard"
+                IsVisible="False"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Margin="14,14,14,124"
+                Width="400"
+                Background="#F4141418"
+                CornerRadius="10"
+                Padding="6,10,2,10"
+                BoxShadow="0 8 24 #66000000">
+            <!-- Sits above the control bar and scrolls when the window is too short for it. -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="2" Margin="14,4,16,4">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Text="Playback settings" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" x:Name="CloseSettingsButton" Content="✕" Padding="8,2" Click="OnCloseSettingsClicked" />
+                </Grid>
+
+                <TextBlock x:Name="StoreWarningText" IsVisible="False" Foreground="#FFB86B" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,6" />
+
+                <!-- The plan's three levels: a change is written to the one chosen here. -->
+                <TextBlock Text="Changes apply to" FontSize="12" Opacity="0.7" Margin="0,4,0,0" />
+                <Grid ColumnDefinitions="Auto,Auto,Auto" Margin="0,0,0,0">
+                    <RadioButton Grid.Column="0" x:Name="ScopeAllRadio" GroupName="SettingsScope" Content="All series" MinWidth="0" Margin="0,0,14,0" IsCheckedChanged="OnScopeChanged" />
+                    <RadioButton Grid.Column="1" x:Name="ScopeSeriesRadio" GroupName="SettingsScope" Content="This series" MinWidth="0" Margin="0,0,14,0" IsCheckedChanged="OnScopeChanged" />
+                    <RadioButton Grid.Column="2" x:Name="ScopeSessionRadio" GroupName="SettingsScope" Content="This session" MinWidth="0" IsCheckedChanged="OnScopeChanged" />
+                </Grid>
+                <TextBlock x:Name="ScopeHintText" FontSize="12" Opacity="0.7" TextWrapping="Wrap" Margin="0,0,0,4" />
+                <Grid x:Name="SeriesOwnSettingsRow" ColumnDefinitions="*,Auto" IsVisible="False" Margin="0,0,0,4">
+                    <TextBlock x:Name="SeriesOwnSettingsText" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <Button Grid.Column="1" x:Name="ResetSeriesButton" Content="Use the general ones" FontSize="12" Padding="8,3" Click="OnResetSeriesClicked" />
+                </Grid>
+                <Separator />
+
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Auto-next episodes" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <ToggleSwitch Grid.Column="1" x:Name="AutoNextToggle" OnContent="" OffContent="" MinWidth="0" IsCheckedChanged="OnAutoNextChanged" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Auto-skip intro" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <ToggleSwitch Grid.Column="1" x:Name="AutoSkipIntroToggle" OnContent="" OffContent="" MinWidth="0" IsCheckedChanged="OnAutoSkipIntroChanged" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Auto-skip credits" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <ToggleSwitch Grid.Column="1" x:Name="AutoSkipCreditsToggle" OnContent="" OffContent="" MinWidth="0" IsCheckedChanged="OnAutoSkipCreditsChanged" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock x:Name="SkipIntroFirstEpisodeLabel" Text="Skip intro in a season's first episode" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <ToggleSwitch Grid.Column="1" x:Name="SkipIntroFirstEpisodeToggle" OnContent="" OffContent="" MinWidth="0" IsCheckedChanged="OnSkipIntroFirstEpisodeChanged" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock x:Name="NextSeasonLabel" Text="After a season, go on to the next one" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <ToggleSwitch Grid.Column="1" x:Name="NextSeasonToggle" OnContent="" OffContent="" MinWidth="0" IsCheckedChanged="OnNextSeasonChanged" />
+                </Grid>
+
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock x:Name="UpNextAtCreditsLabel" Text="Show Up next when the credits start" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <ToggleSwitch Grid.Column="1" x:Name="UpNextAtCreditsToggle" OnContent="" OffContent="" MinWidth="0" IsCheckedChanged="OnUpNextAtCreditsChanged" />
+                </Grid>
+
+                <Separator />
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock x:Name="UpNextCountdownLabel" Text="Up next countdown (seconds)" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <NumericUpDown Grid.Column="1" x:Name="UpNextCountdownInput" Minimum="3" Maximum="60" Increment="1" FormatString="0" Width="140" ValueChanged="OnUpNextCountdownChanged" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock x:Name="StillWatchingLabel" Text="Ask &quot;Still watching?&quot;" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <ToggleSwitch Grid.Column="1" x:Name="StillWatchingToggle" OnContent="" OffContent="" MinWidth="0" IsCheckedChanged="OnStillWatchingPromptChanged" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock x:Name="StillWatchingAfterLabel" Text="…after this many episodes in a row" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <NumericUpDown Grid.Column="1" x:Name="StillWatchingAfterInput" Minimum="1" Maximum="50" Increment="1" FormatString="0" Width="140" ValueChanged="OnStillWatchingAfterChanged" />
+                </Grid>
+
+                <Separator />
+                <TextBlock Text="Mark sections once for this series" FontSize="13" Opacity="0.75" Margin="0,2,0,6" />
+
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
+                    <TextBlock Text="Intro:" VerticalAlignment="Center" Width="56" />
+                    <Button x:Name="MarkIntroStartButton" Content="Start here" Click="OnMarkIntroStartClicked" />
+                    <Button x:Name="MarkIntroEndButton" Content="End here" Click="OnMarkIntroEndClicked" />
+                    <Button x:Name="MarkIntroClearButton" Content="Clear" Click="OnMarkIntroClearClicked" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="Credits:" VerticalAlignment="Center" Width="56" />
+                    <Button x:Name="MarkCreditsStartButton" Content="Start here" Click="OnMarkCreditsStartClicked" />
+                    <Button x:Name="MarkCreditsEndButton" Content="End here" Click="OnMarkCreditsEndClicked" />
+                    <Button x:Name="MarkCreditsClearButton" Content="Clear" Click="OnMarkCreditsClearClicked" />
+                </StackPanel>
+
+                <Separator Margin="0,10,0,4" />
+                <TextBlock Text="OffPlay" FontSize="13" Opacity="0.75" Margin="0,2,0,2" />
+                <TextBlock x:Name="AppVersionText" FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock x:Name="CheckUpdatesLabel" Text="Look for updates when OffPlay starts" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <ToggleSwitch Grid.Column="1" x:Name="CheckUpdatesToggle" OnContent="" OffContent="" MinWidth="0" IsCheckedChanged="OnCheckUpdatesChanged" />
+                </Grid>
+                <TextBlock x:Name="UpdateStatusText" FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
+                <Button x:Name="UpdateNowButton" Content="Look now" FontSize="12" Padding="8,3" Margin="0,4,0,6" Click="OnUpdateNowClicked" />
+                <TextBlock Text="Data folder (watch history, library, settings, log)" FontSize="12" Opacity="0.75" Margin="0,4,0,0" />
+                <TextBlock x:Name="DataFolderText" FontSize="12" TextWrapping="Wrap" />
+                <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
+                    <Button x:Name="DataFolderButton" Content="Open data folder" FontSize="12" Padding="8,3" Margin="0,0,8,6" Click="OnDataFolderClicked" />
+                    <Button x:Name="ErrorReportButton" Content="Save an error report" FontSize="12" Padding="8,3" Margin="0,0,8,6" Click="OnErrorReportClicked" />
+                    <Button x:Name="DefaultPlayerButton" Content="Make OffPlay the default player…" FontSize="12" Padding="8,3" Margin="0,0,8,6" Click="OnDefaultPlayerClicked" />
+                </WrapPanel>
+            </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- Speed, audio, subtitle and episode choices; opens above the control bar's right end. -->
+        <Border x:Name="MenuCard"
+                IsVisible="False"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Margin="14,14,14,124"
+                MinWidth="220"
+                MaxWidth="460"
+                Background="#F4141418"
+                CornerRadius="10"
+                Padding="6,10,2,8"
+                BoxShadow="0 8 24 #66000000">
+            <DockPanel>
+                <TextBlock x:Name="MenuTitle" DockPanel.Dock="Top" FontSize="13" Opacity="0.7" Margin="12,0,12,6" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock x:Name="MenuEmptyText" Text="Nothing to choose in this file" Opacity="0.7" Margin="12,6" IsVisible="False" />
+                        <StackPanel x:Name="MenuItemsPanel" />
+                        <StackPanel x:Name="MenuAdjustPanel" Margin="12,8,2,2" Spacing="4" />
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <Border x:Name="SkipButtonCard"
+                IsVisible="False"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Margin="28,28,28,150"
+                Background="#D8141418"
+                CornerRadius="8"
+                Padding="4"
+                BoxShadow="0 8 24 #66000000">
+            <Button x:Name="SkipButton"
+                    FontSize="15"
+                    Padding="22,10"
+                    Focusable="False"
+                    Click="OnSkipClicked" />
+        </Border>
+
+        <!-- Top centre, clear of the subtitles and the control bar. -->
+        <Border x:Name="UndoToastCard"
+                IsVisible="False"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="28,70,28,28"
+                Background="#E8141418"
+                CornerRadius="8"
+                Padding="16,10"
+                BoxShadow="0 8 24 #66000000">
+            <StackPanel Orientation="Horizontal" Spacing="14">
+                <TextBlock x:Name="UndoToastTitle" VerticalAlignment="Center" FontSize="14" />
+                <Button x:Name="UndoButton" Content="Undo" Focusable="False" Click="OnUndoClicked" />
+            </StackPanel>
+        </Border>
+
+        <!-- What is at the place on the timeline the pointer is over. -->
+        <Border x:Name="SeekPreview"
+                IsVisible="False"
+                IsHitTestVisible="False"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Bottom"
+                Background="#F4141418"
+                CornerRadius="8"
+                Padding="4,4,4,5"
+                BoxShadow="0 6 18 #66000000">
+            <StackPanel Spacing="3">
+                <Border x:Name="SeekPreviewFrame" Width="224" Height="126" CornerRadius="5" ClipToBounds="True" Background="#FF000000">
+                    <Image x:Name="SeekPreviewImage" Stretch="UniformToFill" />
+                </Border>
+                <TextBlock x:Name="SeekPreviewTime" HorizontalAlignment="Center" FontSize="13" Foreground="White" />
+            </StackPanel>
+        </Border>
+
+        <!-- The control bar. -->
+        <Border x:Name="ControlBar"
+                IsVisible="False"
+                VerticalAlignment="Bottom"
+                Padding="20,40,20,12">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                    <GradientStop Color="#00000000" Offset="0" />
+                    <GradientStop Color="#D8000000" Offset="1" />
+                </LinearGradientBrush>
+            </Border.Background>
+            <StackPanel Spacing="2">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock x:Name="PositionText" Text="0:00" Foreground="White" FontSize="13" VerticalAlignment="Center" MinWidth="52" />
+                    <Slider Grid.Column="1" x:Name="Timeline" Classes="bar"
+                            Minimum="0" Maximum="1" Margin="8,0"
+                            IsSnapToTickEnabled="False"
+                            AutomationProperties.Name="Timeline"
+                            ValueChanged="OnTimelineChanged" />
+                    <!-- Intro and credits, as coloured strips just under the track. -->
+                    <Canvas Grid.Column="1" x:Name="TimelineMarks" Margin="8,0" Height="3"
+                            VerticalAlignment="Center" IsHitTestVisible="False" ClipToBounds="False">
+                        <Canvas.RenderTransform>
+                            <TranslateTransform Y="9" />
+                        </Canvas.RenderTransform>
+                    </Canvas>
+                    <TextBlock Grid.Column="2" x:Name="DurationText" Text="0:00" Foreground="White" FontSize="13" VerticalAlignment="Center" MinWidth="52" TextAlignment="Right" />
+                </Grid>
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <Button x:Name="PlayPauseButton" Classes="bar glyph" Content="&#xE769;" AutomationProperties.Name="Play or pause" ToolTip.Tip="Play / pause (Space)" Click="OnPlayPauseClicked" />
+                        <Button x:Name="PreviousButton" Classes="bar glyph" Content="&#xE892;" AutomationProperties.Name="Previous episode" ToolTip.Tip="Previous episode (P)" Click="OnPreviousClicked" />
+                        <Button x:Name="Back10Button" Classes="bar" Content="−10" AutomationProperties.Name="Back 10 seconds" ToolTip.Tip="Back 10 seconds (←)" Click="OnBack10Clicked" />
+                        <Button x:Name="Forward10Button" Classes="bar" Content="+10" AutomationProperties.Name="Forward 10 seconds" ToolTip.Tip="Forward 10 seconds (→)" Click="OnForward10Clicked" />
+                        <Button x:Name="NextButton" Classes="bar glyph" Content="&#xE893;" AutomationProperties.Name="Next episode" ToolTip.Tip="Next episode (N)" Click="OnNextClicked" />
+                        <Button x:Name="MuteButton" Classes="bar glyph" Content="&#xE767;" AutomationProperties.Name="Mute" ToolTip.Tip="Mute (M)" Click="OnMuteClicked" />
+                        <Slider x:Name="VolumeSlider" Classes="bar" Minimum="0" Maximum="100" Width="110" VerticalAlignment="Center"
+                                AutomationProperties.Name="Volume"
+                                ValueChanged="OnVolumeChanged" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                        <Button x:Name="LibraryButton" Classes="bar glyph" Content="&#xE80F;" AutomationProperties.Name="Library" ToolTip.Tip="Back to the library (H)" Click="OnLibraryClicked" />
+                        <Button x:Name="SpeedButton" Classes="bar" Content="1×" AutomationProperties.Name="Playback speed" ToolTip.Tip="Playback speed ([ and ])" />
+                        <Button x:Name="AudioButton" Classes="bar glyph" Content="&#xE8D6;" AutomationProperties.Name="Audio track" ToolTip.Tip="Audio track (A)" />
+                        <Button x:Name="SubtitlesButton" Classes="bar glyph" Content="&#xE7F0;" AutomationProperties.Name="Subtitles" ToolTip.Tip="Subtitles (C)" />
+                        <Button x:Name="EpisodesButton" Classes="bar glyph" Content="&#xE8FD;" AutomationProperties.Name="Episodes" ToolTip.Tip="Episodes in this folder" />
+                        <Button x:Name="MoreButton" Classes="bar glyph" Content="&#xE712;" AutomationProperties.Name="More" ToolTip.Tip="Mini player, screenshot, sleep timer" />
+                        <Button x:Name="FullscreenButton" Classes="bar glyph" Content="&#xE740;" AutomationProperties.Name="Fullscreen" ToolTip.Tip="Fullscreen (F)" Click="OnFullscreenClicked" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Panel>
+</Window>

@@ -1,0 +1,24 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:OffPlay.Shell.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        x:Class="OffPlay.Shell.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Icon="/Assets/offplay.ico"
+        Width="1152" Height="648"
+        MinWidth="640" MinHeight="400"
+        WindowStartupLocation="CenterScreen"
+        Background="Black"
+        Title="OffPlay">
+
+    <Design.DataContext>
+        <vm:MainViewModel />
+    </Design.DataContext>
+
+    <!-- libmpv is embedded via the "wid" option and renders across the whole client area.
+         Everything the viewer sees or presses lives in OverlayWindow, an owned transparent
+         window kept exactly over this one. -->
+
+</Window>

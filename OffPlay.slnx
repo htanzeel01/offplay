@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OffPlay.Core/OffPlay.Core.csproj" />
+    <Project Path="src/OffPlay.Detection/OffPlay.Detection.csproj" />
+    <Project Path="src/OffPlay.Engine/OffPlay.Engine.csproj" />
+    <Project Path="src/OffPlay.Shell/OffPlay.Shell.csproj" />
+    <Project Path="src/OffPlay.Store/OffPlay.Store.csproj" />
+    <Project Path="src/OffPlay.Worker/OffPlay.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OffPlay.Core.Tests/OffPlay.Core.Tests.csproj" />
+    <Project Path="tests/OffPlay.Detection.Tests/OffPlay.Detection.Tests.csproj" />
+    <Project Path="tests/OffPlay.Store.Tests/OffPlay.Store.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,538 @@
+SOURCE: C:\Users\<you>/Documents/hobby\Offline Video Player — Project Plan.docx.pdf
+
+--- PAGE 1 ---
+Offline  Video  Player  —  Project  Plan  
+Nov  30,  2026 ·  @Tanzeel  Rehman  
+Vision  and  problem  
+We  are  building  a  free,  open- source  desktop  video  player  for  people  with  large  offline  libraries:  it  plays  a  
+folder
+ 
+of
+ 
+episodes
+ 
+like
+ 
+a
+ 
+streaming
+ 
+service
+ 
+does,
+ 
+with
+ 
+skip
+ 
+intro,
+ 
+skip
+ 
+credits
+ 
+and
+ 
+auto-
+next,
+ 
+and
+ 
+no
+ 
+server
+ 
+or
+ 
+subscription.
+ 
+The  old  Windows  Movies  &  TV  app  played  the  next  file  in  a  folder  automatically;  its  replacement  does  
+this
+ 
+worse.
+ 
+Streaming
+ 
+apps
+ 
+have
+ 
+trained
+ 
+people
+ 
+to
+ 
+expect
+ 
+skip
+ 
+intro
+ 
+and
+ 
+up
+ 
+next,
+ 
+but
+ 
+owners
+ 
+of
+ 
+DRM-
+free
+ 
+files,
+ 
+disc
+ 
+rips
+ 
+and
+ 
+personal
+ 
+recordings
+ 
+rarely
+ 
+get
+ 
+those
+ 
+features
+ 
+without
+ 
+running
+ 
+a
+ 
+media
+ 
+server.
+ 
+What  it  is:  a  fast  local  player  built  on  a  proven  playback  engine,  with  smart  folder  playback  on  top.  
+What  it  is  not:  a  streaming  client,  a  media  server,  a  downloader,  or  a  tool  to  play  or  remove  DRM-
+protected
+ 
+store
+ 
+purchases.
+ 
+Target  user:  someone  with  hundreds  of  episodes  and  films  in  folders  on  a  local  or  network  drive,  who  
+wants
+ 
+to
+ 
+open
+ 
+a
+ 
+folder
+ 
+and
+ 
+binge
+ 
+it
+ 
+without
+ 
+setup.
+ 
+Reality  check:  existing  tools  cover  parts  of  this  (mpv  with  scripts,  MPC- HC  folder  playback,  Jellyfin's  Intro  Skipper plugin).  Our  edge  is  doing  all  of  it  in  one  simple  app  with  no  server.  
+Core  features  
+Six  features  define  version  1.0;  everything  else  is  secondary.  
+Feature  What  the  user  gets  Phase  
+Folder  playlist  Open  one  file  and  every  video  in  its  folder  is  queued  in  the  right  episode  order  
+1  
+Auto- next  When  an  episode  ends,  an  Up  next  card  counts  down  and  plays  the  next  file  
+1  
+Resume  Each  file  reopens  where  you  stopped;  watched  episodes  are  marked  
+1  
+Skip  intro /  credits  button  A  button  appears  during  a  known  intro  or  credits  section  2  
+Auto- skip  Intros  and  credits  are  skipped  automatically,  with  an  Undo  toast  
+2  
+Automatic  detection  Intros  found  by  comparing  audio  across  episodes,  no  manual  work  
+3  
+--- PAGE 2 ---
+Architecture  
+The  app  is  a  thin  native  shell  around  libmpv,  with  our  own  logic  for  playlists,  markers  and  settings,  and  a  
+background
+ 
+worker
+ 
+for
+ 
+intro
+ 
+detection.
+ 
+Playback  engine:  libmpv.  mpv  embedded  as  a  library,  with  FFmpeg  underneath  for  decoding.  Chosen  
+over
+ 
+libVLC
+ 
+for
+ 
+its
+ 
+clean
+ 
+embedding
+ 
+API,
+ 
+strong
+ 
+hardware
+ 
+decoding
+ 
+and
+ 
+scripting
+ 
+model.
+ 
+libVLC
+ 
+remains
+ 
+a
+ 
+viable
+ 
+fallback.
+ 
+App  shell  (decision  open):  C#  with  WinUI  3  or  Avalonia  for  a  Windows- first  app,  or  Qt/ QML  in  C+ +  for  
+cross-
+platform
+ 
+from
+ 
+day
+ 
+one.
+ 
+Electron
+ 
+is
+ 
+ruled
+ 
+out
+ 
+as
+ 
+a
+ 
+poor
+ 
+fit
+ 
+for
+ 
+native
+ 
+video
+ 
+rendering.
+ 
+Local  data  store:  SQLite.  Holds  resume  positions,  watched  state,  intro/ credits  markers  and  per- series  
+settings.
+ 
+Keyed
+ 
+by
+ 
+a
+ 
+file
+ 
+hash,
+ 
+not
+ 
+the
+ 
+path,
+ 
+so
+ 
+data
+ 
+survives
+ 
+renaming
+ 
+or
+ 
+moving
+ 
+files.
+ 
+Detection  worker:  a  background  process  that  analyses  a  folder's  episodes  with  FFmpeg  and  
+Chromaprint,
+ 
+writes
+ 
+markers
+ 
+to
+ 
+the
+ 
+store,
+ 
+and
+ 
+never
+ 
+blocks
+ 
+playback.
+ 
+ 
+architecture ·  shell,  core,  engine,  store,  worker  
+The  shell  only  draws  the  UI;  the  core  decides  what  plays  and  what  to  skip,  libmpv  plays  it,  and  the  worker  
+writes
+ 
+markers
+ 
+to
+ 
+the
+ 
+store
+ 
+in
+ 
+the
+ 
+background.
+ 
+Feature:  folder  playlist  and  auto- next  
+Opening  any  video  builds  a  playlist  of  its  folder;  when  an  episode  ends,  an  Up  next  card  counts  down  and  
+plays
+ 
+the
+ 
+next
+ 
+one
+ 
+unless
+ 
+the
+ 
+user
+ 
+cancels.
+ 
+Building  the  playlist  
+
+--- PAGE 3 ---
+1.  Scan  the  opened  file's  folder  for  video  files.  2.  Sort  with  natural  sort,  so  Ep  2  comes  before  Ep  10.  3.  Parse  episode  patterns  (S01E02,  1x02,  -  02  -)  to  fix  order  when  names  are  messy.  4.  Start  at  the  opened  file,  not  the  first  file.  
+Guardrails  
+•  Countdown  length  is  configurable,  with  Play  now  and  Cancel  buttons.  •  A  Still  watching?  prompt  appears  after  a  set  number  of  auto- plays,  so  a  sleeping  viewer  does  not  
+lose
+ 
+their
+ 
+place.
+ •  Playback  stops  cleanly  at  the  last  file.  Continuing  into  the  next  season  folder  is  optional  and  off  
+by
+ 
+default.
+ •  If  auto- skip  credits  is  on,  Up  next  starts  when  credits  begin;  otherwise  at  the  true  end,  which  
+protects
+ 
+post-
+credit
+ 
+scenes.
+ 
+Feature:  skip  intro,  skip  credits,  auto- skip  
+Intro  and  credits  markers  come  from  four  sources,  cheapest  and  most  reliable  first;  only  trusted  markers  
+are
+ 
+auto-
+skipped,
+ 
+the
+ 
+rest
+ 
+get
+ 
+a
+ 
+manual
+ 
+button.
+ 
+Tier  Source  How  it  works  Auto- skip  allowed  
+1  Embedded  chapters  
+MKV  chapters  named  Opening,  OP,  ED  or  Credits  Yes  
+2  Manual  marking  User  marks  intro  once  per  series;  applies  to  every  episode  in  the  folder,  with  per- episode  offset  
+Yes  
+3  Audio  fingerprint  Shared  audio  across  episodes  found  with  Chromaprint,  as  Jellyfin's  Intro  Skipper does  
+Only  above  a  confidence  threshold  
+4  Black  frames /  silence  
+Credits  found  near  the  end  of  the  file  Button  only  
+Starting  heuristics  for  tier  3,  taken  from  Intro  Skipper's  defaults:  the  intro  sits  within  the  first  25%  or  10  
+minutes
+ 
+of
+ 
+an
+ 
+episode
+ 
+(whichever
+ 
+is
+ 
+smaller)
+ 
+and
+ 
+runs
+ 
+15
+ 
+seconds
+ 
+to
+ 
+2
+ 
+minutes;
+ 
+credits
+ 
+run
+ 
+under
+ 
+4
+ 
+minutes.
+ 
+Auto- skip  guardrails  
+•  Every  auto- skip  shows  an  Intro  skipped  toast  with  Undo  (and  a  hotkey)  that  jumps  back.  •  Optional  rule:  do  not  auto- skip  in  the  first  episode  of  a  season  or  session.  •  If  the  user  seeks  back  into  the  intro  deliberately,  it  is  not  skipped  again.  
+--- PAGE 4 ---
+ 
+playback  flow ·  auto- skip  and  auto- next  
+Auto- skip  only  acts  on  trusted  markers  and  always  offers  Undo;  auto- next  only  continues  past  the  auto-
+play
+ 
+limit
+ 
+after
+ 
+the
+ 
+user
+ 
+confirms.
+ 
+Settings  model  
+Settings  resolve  at  three  levels,  and  the  most  specific  wins:  session  toggle,  then  series/ folder  override,  
+then
+ 
+global
+ 
+default.
+ 
+Setting  Global  default  Per  series  Per  session  
+Auto- skip  intro  Off  Yes  Yes  
+Auto- skip  credits  Off  Yes  Yes  
+Auto- next  On  Yes  Yes  
+Up  next  countdown  (seconds)  10  Yes  No  
+Still  watching?  after  N  auto- plays  3  No  No  
+
+--- PAGE 5 ---
+Setting  Global  default  Per  series  Per  session  
+Skip  intro  in  first  episode  of  season  No  Yes  No  
+Continue  into  next  season  folder  Off  Yes  No  
+Defaults  are  proposals:  auto- skip  ships  off  so  first- time  users  see  the  feature  before  trusting  it.  Per- series  
+overrides
+ 
+live
+ 
+in
+ 
+the
+ 
+SQLite
+ 
+store
+ 
+next
+ 
+to
+ 
+the
+ 
+markers.
+ 
+Roadmap  
+Four  phases,  each  ending  in  a  usable  release;  no  dates  are  set  yet  because  team  size  and  hours  per  week  
+are
+ 
+still
+ 
+open.
+ 
+Each  phase  has  an  exit  gate:  the  release  is  not  cut  until  every  criterion  in  the  diagram  below  is  met.  
+ 
+roadmap ·  4  phases  with  exit  gates  
+Phase  1  alone  already  beats  the  current  Windows  Media  Player  for  folder  binge- watching;  each  later  
+phase
+ 
+adds
+ 
+one
+ 
+layer
+ 
+on
+ 
+top.
+ 
+Risks,  legal  and  security  
+The  biggest  risk  is  user  expectation:  much  "bought"  digital  video  is  DRM- protected  and  this  player  will  
+not
+ 
+play
+ 
+it.
+ 
+Risk  Impact  Mitigation  
+DRM- protected  purchases  (iTunes,  Movies  Anywhere,  Google  Play)  
+Users  expect  their  store  purchases  to  play  
+Support  DRM- free  files  only;  never  circumvent  DRM  (illegal  in  many  places,  e.g.  DMCA  §1201  in  the  US);  say  so  plainly  on  the  project  page  
+
+--- PAGE 6 ---
+Risk  Impact  Mitigation  
+Licensing  Distributing  a  GPL  build  forces  GPL  on  the  whole  app  
+Decide  license  early.  mpv  is  GPLv2+  by  default  and  LGPLv2.1+  with  -Dgpl=false  (mpv);  FFmpeg  must  also  be  built  without  GPL  parts  for  an  LGPL  build  (mpv  Copyright)  
+Codec  patents  (HEVC  and  others)  
+Legal  exposure  for  distributed  binaries,  mainly  if  commercial  
+Get  advice  before  any  commercial  release;  confidence  on  specifics  is  moderate  
+Malicious  media  files  
+Parser  bugs  in  FFmpeg  can  be  exploited  by  crafted  files  
+Track  FFmpeg/ libmpv  security  releases,  ship  updates  fast,  consider  sandboxing  the  detection  worker  
+Wrong  auto-skip  
+Skipping  story  content  breaks  trust  
+Confidence  threshold,  Undo  toast,  auto- skip  off  by  default  
+Network  drives  Slow  folder  scans  and  fingerprinting  over  SMB  
+Scan  asynchronously,  cache  results,  analyse  only  when  idle  
+Open  decisions  and  next  steps  
+The  app  shell  choice  blocks  Phase  1;  decide  it  first.  
+•  ☐  Choose  app  shell:  C#  (WinUI  3  or  Avalonia)  or  Qt/ QML  •  ☐  Choose  license:  GPL  (simplest)  or  LGPL  build  of  libmpv  and  FFmpeg  •  ☐  Pick  a  project  name  and  create  the  repository  •  ☐  Build  a  spike:  libmpv  playing  one  file  inside  the  chosen  shell  •  ☐  Collect  a  test  library:  3  to  5  series  with  messy  file  names,  chapters  and  no  chapters  •  ☐  Write  the  episode- ordering  parser  with  unit  tests  against  that  library  •  ☐  Define  the  SQLite  schema  for  resume,  watched,  markers  and  settings  

@@ -1,0 +1,61 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\offplay.ico</ApplicationIcon>
+    <AssemblyTitle>OffPlay</AssemblyTitle>
+    <Product>OffPlay</Product>
+    <Description>Offline video player that plays a folder like a streaming service</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.0" />
+    <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3">
+      <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
+      <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+
+  <!-- The analysis session command, shared with OffPlay.Worker: the one-file build runs its own
+       analysis by starting itself with WorkerMode.Argument (see Program.Main). -->
+  <ItemGroup>
+    <Compile Include="..\OffPlay.Worker\SessionCommand.cs" Link="Worker\SessionCommand.cs" />
+  </ItemGroup>
+
+  <!-- One-file build (tools\package-single.ps1 publishes with OffPlaySingleFile=true): the program,
+       the .NET runtime, libmpv and the analysis tools in one OffPlay.exe. On its first start the
+       contents are unpacked once into %TEMP%\.net\OffPlay; later starts reuse them. -->
+  <PropertyGroup Condition="'$(OffPlaySingleFile)' == 'true'">
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <DefineConstants>$(DefineConstants);OFFPLAY_SINGLE_FILE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(OffPlaySingleFile)' == 'true'">
+    <None Include="..\..\lib\ffmpeg\bin\ffmpeg.exe" Link="lib\ffmpeg\bin\ffmpeg.exe" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\lib\ffmpeg\bin\ffprobe.exe" Link="lib\ffmpeg\bin\ffprobe.exe" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\lib\chromaprint\fpcalc.exe" Link="lib\chromaprint\fpcalc.exe" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OffPlay.Core\OffPlay.Core.csproj" />
+    <ProjectReference Include="..\OffPlay.Detection\OffPlay.Detection.csproj" />
+    <ProjectReference Include="..\OffPlay.Engine\OffPlay.Engine.csproj" />
+    <ProjectReference Include="..\OffPlay.Store\OffPlay.Store.csproj" />
+  </ItemGroup>
+</Project>

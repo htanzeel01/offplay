@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- OffPlay for Android phones and tablets: the Windows player's playback logic and store,
+       with native Android screens. Build: dotnet build -c Release (needs the android workload,
+       the Android SDK and lib\android\libmpv-*.aar; see lib\README.md). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Not "OffPlay.Android": inside such a namespace "Android.App" would resolve to it. -->
+    <RootNamespace>OffPlay.Droid</RootNamespace>
+    <AssemblyName>OffPlay.Android</AssemblyName>
+    <ApplicationId>app.offplay.player</ApplicationId>
+    <ApplicationTitle>OffPlay</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
+    <!-- Phones (arm64) and the emulator on a PC (x64). -->
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <!-- One APK that installs by itself, no debugger or fast deployment needed. -->
+    <AndroidUseSharedRuntime>false</AndroidUseSharedRuntime>
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <AndroidLinkMode>SdkOnly</AndroidLinkMode>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OffPlay.Core\OffPlay.Core.csproj" />
+    <ProjectReference Include="..\OffPlay.Store\OffPlay.Store.csproj" />
+    <ProjectReference Include="..\OffPlay.Engine\OffPlay.Engine.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- libmpv and its FFmpeg for Android, downloaded into lib\android (gitignored). Only the
+         native libraries are used; the Java classes in the archive are not bound. -->
+    <AndroidLibrary Include="..\..\lib\android\libmpv-1.1.0.aar" Bind="false"
+                    Condition="Exists('..\..\lib\android\libmpv-1.1.0.aar')" />
+  </ItemGroup>
+
+</Project>

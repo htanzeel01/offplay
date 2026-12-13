@@ -1,0 +1,22 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OffPlay.Core\OffPlay.Core.csproj" />
+    <!-- MpvAnalysisTools: intro and credits detection through the engine (the phone's way). -->
+    <ProjectReference Include="..\OffPlay.Detection\OffPlay.Detection.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- libmpv is downloaded into lib/mpv (gitignored) — see lib/README.md. -->
+    <None Include="..\..\lib\mpv\libmpv-2.dll"
+          Link="libmpv-2.dll"
+          CopyToOutputDirectory="PreserveNewest"
+          Condition="Exists('..\..\lib\mpv\libmpv-2.dll')" />
+  </ItemGroup>
+</Project>

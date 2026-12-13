@@ -1,0 +1,15 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="OffPlay.Shell.App"
+             xmlns:local="using:OffPlay.Shell"
+             RequestedThemeVariant="Dark">
+             <!-- Always dark: every card sits on a dark panel over video, whatever the system theme. -->
+
+    <Application.DataTemplates>
+        <local:ViewLocator />
+    </Application.DataTemplates>
+
+    <Application.Styles>
+        <Fluent2Theme />
+    </Application.Styles>
+</Application>

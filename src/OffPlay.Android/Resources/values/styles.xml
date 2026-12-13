@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="offplay_background">#FF0E0E12</color>
+  <color name="offplay_surface">#FF1A1A21</color>
+  <color name="offplay_accent">#FF4F8CFF</color>
+
+  <!-- Always dark, as on Windows. -->
+  <style name="OffPlayTheme" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:colorPrimary">@color/offplay_surface</item>
+    <item name="android:colorPrimaryDark">@color/offplay_background</item>
+    <item name="android:colorAccent">@color/offplay_accent</item>
+    <item name="android:windowBackground">@color/offplay_background</item>
+    <item name="android:statusBarColor">@color/offplay_background</item>
+    <item name="android:navigationBarColor">@color/offplay_background</item>
+  </style>
+
+  <style name="OffPlayPlayerTheme" parent="OffPlayTheme">
+    <item name="android:windowBackground">@android:color/black</item>
+    <item name="android:windowFullscreen">true</item>
+    <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+  </style>
+</resources>

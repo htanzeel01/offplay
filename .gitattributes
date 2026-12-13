@@ -1,0 +1,24 @@
+* text=auto
+
+# Sources
+*.cs text
+*.csproj text
+*.slnx text
+*.props text
+*.targets text
+*.md text
+*.json text
+*.yml text
+*.sql text
+
+# Binaries
+*.png binary
+*.jpg binary
+*.ico binary
+*.dll binary
+*.exe binary
+*.7z binary
+*.zip binary
+*.mkv binary
+*.mp4 binary
+*.db binary
