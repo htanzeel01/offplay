@@ -210,6 +210,10 @@ Check 'next starts at the beginning' ((Pos) -ge 0 -and (Pos) -le 6) "pos $(Pos)"
 [void](Press 'PreviousButton'); Start-Sleep -Seconds 3
 Check 'previous button, pressed near the start, goes back one' ((Place) -eq ($start + 1)) (Title)
 $b = Pos; Check 'going back resumes where that episode was left' ($b -ge ($target - 2) -and $b -le ($target + 14)) "pos $b"
+[void](Press 'PreviousButton'); Start-Sleep -Seconds 3
+Check 'previous in the middle of an episode goes back one and offers Undo' ((Place) -eq $start -and (Txt 'UndoButton') -eq 'Undo' -and (Txt 'UndoToastTitle') -like 'Previous episode: *') "$(Title) / '$(Txt 'UndoToastTitle')'"
+[void](Press 'UndoButton'); Start-Sleep -Seconds 3; $c = Pos
+Check 'Undo goes back to the episode left, where it was left' ((Place) -eq ($start + 1) -and $c -ge ($b - 2) -and $c -le ($b + 10)) "$(Title) pos $c (left at $b)"
 }
 
 if (Run 'mouse') {
@@ -247,8 +251,15 @@ Key 'f'; Start-Sleep -Milliseconds 800; $r2 = Rect
 Check 'F leaves fullscreen' (($r2.Right - $r2.Left) -eq ($r0.Right - $r0.Left)) "$($r2.Right - $r2.Left)x$($r2.Bottom - $r2.Top)"
 Key 'n'; Start-Sleep -Seconds 3; Check 'N plays the next episode' ((Place) -eq ($start + 2)) (Title)
 Start-Sleep -Seconds 5
-Key 'p'; Start-Sleep -Seconds 2; Check 'P a few seconds in restarts the episode' ((Place) -eq ($start + 2) -and (Pos) -le 4) "$(Title) pos $(Pos)"
-Key 'p'; Start-Sleep -Seconds 3; Check 'P at the start goes to the previous episode' ((Place) -eq ($start + 1)) (Title)
+Key 'p'; Start-Sleep -Seconds 3; Check 'P a few seconds in goes straight to the previous episode' ((Place) -eq ($start + 1)) (Title)
+Check 'no Undo when nothing was left behind' (-not (Find 'UndoButton')) "'$(Txt 'UndoToastTitle')'"
+$was = Pos
+Key 'p'; Start-Sleep -Seconds 3
+Check 'P in the middle of an episode goes back one and offers Undo' ((Place) -eq $start -and (Txt 'UndoButton') -eq 'Undo' -and (Txt 'UndoToastTitle') -like 'Previous episode: *') "$(Title) / '$(Txt 'UndoToastTitle')'"
+Key 'u'; Start-Sleep -Seconds 3; $b = Pos
+Check 'U goes back to the episode left, where it was left' ((Place) -eq ($start + 1) -and $b -ge ($was - 2) -and $b -le ($was + 10)) "$(Title) pos $b (left at $was)"
+Key '{HOME}'; Start-Sleep -Milliseconds 900
+Check 'Home starts the episode over' ((Place) -eq ($start + 1) -and (Pos) -le 4) "$(Title) pos $(Pos)"
 }
 
 if (Run 'menus') {

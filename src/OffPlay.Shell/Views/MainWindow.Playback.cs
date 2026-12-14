@@ -271,6 +271,12 @@ public partial class MainWindow
         TryApplyResumeSeek();
         RebuildSkipData();
         TellStoreWarningOnce(); // after RebuildSkipData, which takes down whatever toast is up
+        if (_toastWhenLoaded is { } wayBack)
+        {
+            _toastWhenLoaded = null;
+            PlaybackOverlay?.ShowToast(wayBack.Title, OverlayWindow.UndoLabel, wayBack.Undo);
+        }
+
         ApplyTrackPreferences();
         ApplyAdjustments();
         StartTimelinePictures();
@@ -286,6 +292,7 @@ public partial class MainWindow
     {
         _loading = false;
         Diagnostics.Log("Could not play '" + _currentPath + "'.");
+        _toastWhenLoaded = null;
         RebuildSkipData();
         PlaybackOverlay?.ShowToast("Can't play " + (_currentTitle ?? "this file"), "OK", () => { });
         _keepToastThroughNextFile = true; // the next episode starts within seconds; the message stays its full time

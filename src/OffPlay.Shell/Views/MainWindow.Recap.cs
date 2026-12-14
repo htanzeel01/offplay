@@ -11,7 +11,8 @@ namespace OffPlay.Shell.Views;
 /// "Skip recap": a button over the part of an episode that shows the previous one again.
 /// Found by comparing pictures with the episode before (see <see cref="RecapFinder"/>), in the
 /// background and one episode ahead, so that from the second episode of a sitting the button is
-/// there from the recap's first second. A button only: a recap is never skipped on its own.
+/// there from the recap's first second; the worker works out the rest of the folder after its
+/// intros and credits (see <see cref="RecapSearch"/>). A button only: a recap is never skipped on its own.
 /// </summary>
 public partial class MainWindow
 {
@@ -105,67 +106,59 @@ public partial class MainWindow
         string episodeHash = _files?.GetOrComputeHash(episodePath) ?? OffPlay.Core.Files.FileHasher.ComputeHash(episodePath);
         string previousHash = _files?.GetOrComputeHash(previousPath) ?? OffPlay.Core.Files.FileHasher.ComputeHash(previousPath);
 
-        if (repository.Get(episodeHash) is { FinderVersion: RecapFinder.Version } done && done.PreviousHash == previousHash)
+        if (RecapSearch.IsDone(repository, episodeHash, previousHash))
             return; // looked already, whether or not there was one
 
         var watch = Stopwatch.StartNew();
-        double? introEnd = KnownSections(episodeHash, seriesId).IntroEnd;
-        double headStart = introEnd ?? 0;
-        var (previousIntroEnd, previousCreditsStart) = KnownSections(previousHash, seriesId);
-        double bodyStart = previousIntroEnd ?? 0;
+        RecapSpan? found = await RecapSearch.FindAndStoreAsync(
+            ffmpeg,
+            repository,
+            previousPath,
+            previousHash,
+            KnownSections(previousHash, seriesId),
+            episodePath,
+            episodeHash,
+            KnownSections(episodeHash, seriesId),
+            threads,
+            token);
 
-        string scratch = Path.Combine(Path.GetTempPath(), "offplay-recap-" + Guid.NewGuid().ToString("N")[..8] + ".bin");
-        try
+        string name = Path.GetFileName(episodePath);
+        Diagnostics.Log(found is { } span
+            ? string.Create(CultureInfo.InvariantCulture, $"Recap: {span.Start:0.0}-{span.End:0.0} s in {name} ({span.Frames} frames seen before, {watch.Elapsed.TotalSeconds:0.0} s).")
+            : string.Create(CultureInfo.InvariantCulture, $"Recap: none in {name} ({watch.Elapsed.TotalSeconds:0.0} s)."));
+
+        if (found is { } recap)
         {
-            var head = RecapFinder.Read(
-                await MediaTools.ReadFrameSignaturesAsync(ffmpeg, episodePath, headStart, RecapFinder.HeadSeconds, scratch, threads, token),
-                headStart);
-
-            var body = RecapFinder.Read(
-                await MediaTools.ReadFrameSignaturesAsync(ffmpeg, previousPath, bodyStart, null, scratch, threads, token),
-                bodyStart);
-
-            // The previous episode's credits, and the preview of this one that often follows
-            // them, are left out: a preview shows this episode's own pictures.
-            double bodyEnd = previousCreditsStart ?? (body.Count > 0 ? body[^1].Seconds - 120 : 0);
-            RecapSpan? found = RecapFinder.Find(head, body.Where(frame => frame.Seconds < bodyEnd).ToList(), headStart, afterIntro: introEnd is not null);
-
-            repository.Save(new RecapResult(episodeHash, previousHash, found?.Start ?? 0, found?.End ?? 0, RecapFinder.Version));
-
-            string name = Path.GetFileName(episodePath);
-            Diagnostics.Log(found is { } span
-                ? string.Create(CultureInfo.InvariantCulture, $"Recap: {span.Start:0.0}-{span.End:0.0} s in {name} ({span.Frames} frames seen before, {watch.Elapsed.TotalSeconds:0.0} s).")
-                : string.Create(CultureInfo.InvariantCulture, $"Recap: none in {name} ({watch.Elapsed.TotalSeconds:0.0} s)."));
-
-            if (found is { } recap)
+            Dispatcher.UIThread.Post(() =>
             {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    if (_currentPath == episodePath)
-                        _recap = (recap.Start, recap.End);
-                });
-            }
-        }
-        finally
-        {
-            try
-            {
-                File.Delete(scratch);
-            }
-            catch (IOException)
-            {
-            }
+                if (_currentPath == episodePath)
+                    _recap = (recap.Start, recap.End);
+            });
         }
     }
 
-    /// <summary>Where a file's intro ends and its credits begin, as far as the store knows.</summary>
-    private (double? IntroEnd, double? CreditsStart) KnownSections(string hash, string? seriesId)
+    /// <summary>The worker stored a recap: if it is the file on screen's, its button is there from now on.</summary>
+    private void OnWorkerFoundRecap(string path)
+        => Dispatcher.UIThread.Post(() =>
+        {
+            if (!string.Equals(path, _currentPath, StringComparison.Ordinal) || _currentHash is not { } hash || _database is not { } database)
+                return;
+
+            try
+            {
+                if (new RecapRepository(database).Get(hash) is { Found: true, FinderVersion: RecapFinder.Version } known)
+                    _recap = (known.StartSeconds, known.EndSeconds);
+            }
+            catch (Exception ex)
+            {
+                Diagnostics.Log("Recap load failed: " + ex.Message);
+            }
+        });
+
+    /// <summary>Where a file's intro lies and its credits begin, as far as the store knows.</summary>
+    private EpisodeSections KnownSections(string hash, string? seriesId)
     {
         var manual = seriesId is null ? new List<Marker>() : LoadSeriesManualMarkers(seriesId);
-        var markers = MarkerSet.Compose([], LoadFingerprintMarkers(hash), manual);
-
-        Marker? intro = markers.FirstOrDefault(marker => marker.Kind == MarkerKind.Intro && marker.StartSeconds < 300);
-        Marker? credits = markers.FirstOrDefault(marker => marker.Kind == MarkerKind.Credits);
-        return (intro?.EndSeconds, credits?.StartSeconds);
+        return EpisodeSections.From(MarkerSet.Compose([], LoadFingerprintMarkers(hash), manual));
     }
 }

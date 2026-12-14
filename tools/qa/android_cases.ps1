@@ -21,6 +21,8 @@ Sections, in order:
   endfolder  the last episode ends with the end-of-folder message
   marks      hand-marked intro for a series without chapters (real episodes)
   detect     the phone finds intros and credits by itself (-Detect folder) and auto-skips them
+  recap      the phone finds the recap of an episode (-Recap folder, -RecapEpisode n: that file and
+             the one before it are copied, alone) and offers Skip Recap over it
   real       real episodes: 1080p, several audio tracks, ASS subtitles, chapters
   lifecycle  Home during playback pauses; back in, the picture returns
   openwith   a video opened from outside the app (VIEW intent) plays in its folder
@@ -31,11 +33,15 @@ at install.
 #>
 param(
     [string]$Apk,
-    [string[]]$Only = @('install', 'browser', 'playback', 'controls', 'skip', 'upnext', 'autonext', 'resume', 'autoskip', 'subtitles', 'endfolder', 'marks', 'detect', 'real', 'lifecycle', 'openwith'),
+    [string[]]$Only = @('install', 'browser', 'playback', 'controls', 'skip', 'upnext', 'autonext', 'resume', 'autoskip', 'subtitles', 'endfolder', 'marks', 'detect', 'recap', 'real', 'lifecycle', 'openwith'),
     [string]$Media,
     [string[]]$Real = @(),
     [int]$RealCount = 2,
     [string]$Detect = '',
+    [string]$Recap = '',
+    [int]$RecapEpisode = 2,
+    [double]$RecapStart = 110.5,
+    [double]$RecapEnd = 179,
     [double]$IntroEnd = 110.5,
     [double]$CreditsStart = 1354.75,
     [string]$Out = (Join-Path $env:TEMP 'offplay-android-qa'),
@@ -768,6 +774,74 @@ $sections['detect'] = {
     $first = WaitState { param($s) $s.skip -eq 'Skip Intro' } 15
     Start-Sleep -Seconds 3
     Check 'episode 1 offers Skip Intro and does not skip by itself' ([bool]$first -and -not (AppLines | Where-Object { $_ -match 'Auto-skip intro' })) "position $((State).pos)"
+    [void](Press 'Pause')
+}
+
+$sections['recap'] = {
+    if (-not $Recap) { Note 'no folder given (-Recap)'; return }
+    $all = @(Get-ChildItem -LiteralPath $Recap -File | Where-Object { $_.Extension -match '^\.(mkv|mp4|avi|webm|m4v|mov)$' } | Sort-Object Name)
+    if ($RecapEpisode -lt 2 -or $all.Count -lt $RecapEpisode) { Check 'the recap folder has the episode and the one before it' $false "$($all.Count) files"; return }
+    # The episode and the one before it, alone in a folder of their own (a whole season is too big to copy).
+    $files = @($all[$RecapEpisode - 2], $all[$RecapEpisode - 1])
+    $dev = "$DevRoot/Recap pair"
+    $listing = @(Shell "ls '$dev'")
+    if (($listing -join '|') -ne (($files | ForEach-Object { $_.Name }) -join '|')) {
+        [void](Shell "rm -rf '$dev'; mkdir -p '$dev'")
+        foreach ($file in $files) { [void](Adb push $file.FullName "$dev/$($file.Name)") }
+    }
+    $episode = $files[1].Name
+
+    # From an empty store, so the pair is really searched (the search is stored once per pair).
+    StopApp
+    [void](Shell "pm clear $Pkg")
+    [void](Shell "appops set $Pkg MANAGE_EXTERNAL_STORAGE allow")
+
+    # Intros are not skipped by themselves here, so the recap right after the opening is reached by playing.
+    OpenFromStart "$Sample/Sample Show - S01E01.mkv"
+    SetSetting 'Skip intros automatically' $false
+    StopApp
+
+    OpenFromStart "$dev/$episode"
+    [void](Press 'Pause')
+    $t0 = Get-Date
+    $found = WaitLog ('Recap: (none in|[0-9.]+-[0-9.]+ s in) ' + [regex]::Escape($episode)) 2400
+    $took = ((Get-Date) - $t0).TotalSeconds
+    Note "$(AppLines | Where-Object { $_ -match '^Recap (search|pictures)' } | Select-Object -First 3)"
+    $span = if ("$found" -match 'Recap: ([0-9.]+)-([0-9.]+) s in') { @((Num $Matches[1]), (Num $Matches[2])) } else { $null }
+    Check 'the phone finds the recap by itself, with its own decoders' ([bool]$span) ("{0} (after {1:F0} s)" -f "$found", $took)
+    if (-not $span) { return }
+    Check 'it starts where the opening ends and ends about where the recap does' ([math]::Abs($span[0] - $RecapStart) -le 5 -and [math]::Abs($span[1] - $RecapEnd) -le 8) ("found {0}-{1} s; recap {2}-{3} s" -f $span[0], $span[1], $RecapStart, $RecapEnd)
+
+    # A little before the recap, playing: the button comes up over it, and nothing skips it.
+    $dur = Num (State).dur
+    SeekToFraction (($span[0] - 4) / $dur)
+    [void](Press 'Play')
+    $s = WaitState { param($s) $s.skip -eq 'Skip Recap' } 20
+    Check 'Skip Recap is offered over the recap' ([bool]$s) ("position {0}, skip '{1}'" -f $(if ($s) { $s.pos } else { (State).pos }), $(if ($s) { $s.skip } else { (State).skip }))
+    Start-Sleep -Seconds 4
+    $s = State
+    # (-cmatch: the settings line "auto-skip intro=..." is no skip)
+    Check 'and the recap is not skipped by itself' ((Num $s.pos) -lt $span[1] - 1 -and $s.skip -eq 'Skip Recap' -and -not (AppLines | Where-Object { $_ -cmatch 'Auto-skip ' })) ("position $($s.pos), skip '$($s.skip)'")
+    [void](Press 'Skip Recap')
+    $s = WaitState { param($s) (Num $s.pos) -ge $span[1] - 1 } 6
+    Check 'pressing it goes to where the recap ends' ([bool]$s -and (Num $s.pos) -lt $span[1] + 5) ("position $(if ($s) { $s.pos } else { (State).pos })")
+    [void](Press 'Pause')
+
+    # Stored for the pair: opened again, the button is known at once, without a new search.
+    StopApp
+    ClearLog
+    $from = @(Get-Content -LiteralPath $LogFile -Encoding utf8).Count
+    OpenFromStart "$dev/$episode"
+    # (OpenFromStart keeps what was logged as the episode opened in the evidence file)
+    $since = { @(Get-Content -LiteralPath $LogFile -Encoding utf8 | Select-Object -Skip $from) + @(AppLines) }
+    $end = (Get-Date).AddSeconds(25)
+    do {
+        $known = & $since | Where-Object { $_ -match ('Recap known for ' + [regex]::Escape($episode)) } | Select-Object -Last 1
+        $again = & $since | Where-Object { $_ -match ('Recap: ' + [regex]::Escape($episode) + ' was looked at before') } | Select-Object -Last 1
+        if ($known -and $again) { break }
+        Start-Sleep -Seconds 1
+    } while ((Get-Date) -lt $end)
+    Check 'the answer is stored: opened again, it is known at once and not looked for again' ([bool]$known -and [bool]$again) "$known"
     [void](Press 'Pause')
 }
 

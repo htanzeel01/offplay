@@ -198,6 +198,13 @@ public partial class OverlayWindow
             SpeedButton.Content = FormatSpeed(state.Speed);
             AutomationProperties.SetName(SpeedButton, "Playback speed " + FormatSpeed(state.Speed));
             PreviousButton.IsEnabled = state.HasSession;
+            string previousName = state.HasPrevious ? "Previous episode" : "Start again";
+            if (AutomationProperties.GetName(PreviousButton) != previousName)
+            {
+                AutomationProperties.SetName(PreviousButton, previousName);
+                ToolTip.SetTip(PreviousButton, previousName + " (P)");
+            }
+
             NextButton.IsEnabled = state.HasNext || state.NextSeason is not null;
             Describe(FullscreenButton, state.IsFullscreen ? GlyphExitFullscreen : GlyphFullscreen,
                 state.IsFullscreen ? "Exit fullscreen" : "Fullscreen", "F");

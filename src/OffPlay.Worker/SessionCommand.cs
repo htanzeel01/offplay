@@ -16,7 +16,8 @@ namespace OffPlay.Worker;
 /// <para>Out: <c>markers\t&lt;path&gt;</c> each time a file gets markers; at the end one
 /// <c>hash\t&lt;path&gt;\t&lt;hash&gt;</c> per file read, then
 /// <c>done\t&lt;analysed&gt;\t&lt;already done&gt;\t&lt;failed&gt;</c>, or <c>cancelled</c>, or
-/// <c>error\t&lt;message&gt;</c>.</para>
+/// <c>error\t&lt;message&gt;</c>. After <c>done</c> the folder's recaps are worked out:
+/// <c>recap\t&lt;path&gt;</c> each time one is stored, then <c>recaps\t&lt;found&gt;\t&lt;searched&gt;</c>.</para>
 /// </remarks>
 internal static class SessionCommand
 {
@@ -113,6 +114,8 @@ internal static class SessionCommand
             foreach (var (path, hash) in result.Hashes)
                 Say("hash\t" + path + "\t" + hash);
             Say($"done\t{result.Analyzed}\t{result.AlreadyDone}\t{result.Failed}");
+
+            await FindRecapsAsync(database, paths, result.Hashes, startIndex, Say, cancel.Token);
             return 0;
         }
         catch (OperationCanceledException)
@@ -125,5 +128,67 @@ internal static class SessionCommand
             Say("error\t" + ex.Message.ReplaceLineEndings(" "));
             return 2;
         }
+    }
+
+    /// <summary>
+    /// Every episode's recap, from the one on screen outward, so the button is there from its
+    /// first second whichever episode is opened later. The episode on screen and the next one are
+    /// the player's own, searched as they play. Two threads, and each pair of files once.
+    /// </summary>
+    private static async Task FindRecapsAsync(
+        MediaDatabase database,
+        IReadOnlyList<string> paths,
+        IReadOnlyDictionary<string, string> hashes,
+        int startIndex,
+        Action<string> say,
+        CancellationToken token)
+    {
+        if (NativeTools.Ffmpeg is not { } ffmpeg || paths.Count < 2)
+            return;
+
+        var recaps = new RecapRepository(database);
+        var markers = new MarkerRepository(database);
+        EpisodeSections SectionsOf(string hash) => EpisodeSections.From(OffPlay.Core.Markers.MarkerSet.Compose(
+            [],
+            markers.GetFor(hash).Where(marker => marker.Source == OffPlay.Core.Markers.MarkerSource.AudioFingerprint).ToList(),
+            []));
+
+        int found = 0, searched = 0;
+        foreach (int index in DetectionService.PriorityOrder(paths.Count, startIndex))
+        {
+            token.ThrowIfCancellationRequested();
+            if (index == 0 || index == startIndex || index == startIndex + 1)
+                continue;
+
+            string path = paths[index], previous = paths[index - 1];
+            if (!hashes.TryGetValue(path, out string? hash) || !hashes.TryGetValue(previous, out string? previousHash)
+                || RecapSearch.IsDone(recaps, hash, previousHash))
+            {
+                continue;
+            }
+
+            try
+            {
+                searched++;
+                RecapSpan? recap = await RecapSearch.FindAndStoreAsync(
+                    ffmpeg, recaps, previous, previousHash, SectionsOf(previousHash), path, hash, SectionsOf(hash), threads: 2, token);
+                if (recap is not null)
+                {
+                    found++;
+                    say("recap\t" + path);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("Recap search failed for " + Path.GetFileName(path) + ": " + ex.Message.ReplaceLineEndings(" "));
+            }
+        }
+
+        if (searched > 0)
+            say($"recaps\t{found}\t{searched}");
     }
 }

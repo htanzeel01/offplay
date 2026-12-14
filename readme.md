@@ -14,6 +14,15 @@ Get **`OffPlay.exe`** from the [latest release](../../releases/latest) and doubl
 - The file is not signed yet, so Windows SmartScreen may warn on the first start: choose *More info* → *Run anyway*.
 - Your watch history and settings are kept in `%APPDATA%\OffPlay`.
 
+## Download (Android)
+
+Get **`OffPlay-android.apk`** from the same release and open it on your phone or tablet.
+
+- Android 8.0 or later; phones and tablets with a 64-bit ARM processor (almost all from the last years).
+- It is not in the Play Store, so Android asks you to allow installing apps from your browser or file manager once.
+- Plays what is on the device's own storage or memory card, finds openings, credits and recaps by itself, offline.
+- Installing a newer release over it keeps your watch history.
+
 ## v1.0 feature set
 
 | Feature | Phase |

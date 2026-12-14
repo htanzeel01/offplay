@@ -195,6 +195,7 @@ public sealed partial class PlayerActivity : Activity
     {
         _destroyed = true;
         StopDetection();
+        StopRecapSearch();
         _handler.RemoveCallbacksAndMessages(null);
         _surface?.Detach();
         _player?.Dispose();

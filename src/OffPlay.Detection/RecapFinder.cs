@@ -27,7 +27,7 @@ public readonly record struct RecapSpan(double Start, double End, int Frames);
 public static class RecapFinder
 {
     /// <summary>Raised when the method changes, so stored answers are worked out again.</summary>
-    public const int Version = 1;
+    public const int Version = 2; // 2: a recap before the intro is looked for too
 
     public const int FrameWidth = 9;
     public const int FrameHeight = 8;
@@ -47,7 +47,8 @@ public static class RecapFinder
     private const double JoinGapSeconds = 20;
     private const int JoinFrames = 3;
     private const int LeastFrames = 12;
-    private const double LeastSeconds = 15;
+    /// <summary>The shortest stretch that counts as a recap.</summary>
+    public const double LeastSeconds = 15;
     private const double MostSeconds = 240;
     private const double LatestStartSeconds = 180;
     private const double FromTheTopSeconds = 20;

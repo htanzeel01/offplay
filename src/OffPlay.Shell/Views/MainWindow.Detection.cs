@@ -177,6 +177,20 @@ public partial class MainWindow
                         case "done" when parts.Length == 4:
                             finished = true;
                             Diagnostics.Log($"Detection finished: analysed {parts[1]}, already done {parts[2]}, failed {parts[3]}.");
+
+                            // The worker goes on to the folder's recaps; the series is known now.
+                            if (hashes.Count > 0)
+                            {
+                                var members = hashes.ToList();
+                                Dispatcher.UIThread.Post(() => RememberSeriesMembers(paths, members));
+                            }
+
+                            break;
+                        case "recap" when parts.Length == 2:
+                            OnWorkerFoundRecap(parts[1]);
+                            break;
+                        case "recaps" when parts.Length == 3:
+                            Diagnostics.Log($"Recaps worked out ahead: {parts[1]} found in {parts[2]} episodes searched.");
                             break;
                         case "cancelled":
                             finished = true;
@@ -192,10 +206,6 @@ public partial class MainWindow
                 {
                     Diagnostics.Log("Detection process " + process.Id + " ended without finishing (exit code "
                         + process.ExitCode + "); the player carries on with what is stored.");
-                }
-                else if (hashes.Count > 0)
-                {
-                    Dispatcher.UIThread.Post(() => RememberSeriesMembers(paths, hashes));
                 }
             }
             catch (Exception ex)

@@ -14,7 +14,8 @@ namespace OffPlay.Droid;
 /// <summary>
 /// Playback, with the Windows player's rules: the folder plays in episode order from the file
 /// opened; each file resumes where it was left; Skip Intro / Skip Credits from chapters, hand
-/// marks and the sections detection finds (PlayerActivity.Detection); Up next when trusted credits start or the
+/// marks and the sections detection finds (PlayerActivity.Detection), Skip Recap from the
+/// recap search (PlayerActivity.Recap); Up next when trusted credits start or the
 /// file ends; a file counts as watched at 95% or inside credits that run to its end.
 /// </summary>
 public sealed partial class PlayerActivity
@@ -122,6 +123,7 @@ public sealed partial class PlayerActivity
         _path = file.Path;
         _hash = null;
         _skip = null;
+        StopRecapSearch();
         _autoSkippedKinds.Clear();
         _pendingResume = null;
         _pendingMark = null;
@@ -202,6 +204,8 @@ public sealed partial class PlayerActivity
                 _audioPreference = TrackPreference.Parse(seriesValues.GetValueOrDefault(KeyAudioTrack));
                 _subtitlePreference = TrackPreference.Parse(seriesValues.GetValueOrDefault(KeySubtitleTrack));
                 AppLog.Info($"Identified {Path.GetFileName(path)}: {hash ?? "no hash"}, series {seriesId ?? "none"}.");
+                if (hash is not null)
+                    StartRecapSearch(path, hash);
                 if (_announced)
                     ApplyTrackPreferences();
 
@@ -384,7 +388,7 @@ public sealed partial class PlayerActivity
         var marker = skip.MarkerAt(position);
         if (marker is not null && !(marker.Kind == MarkerKind.Credits && _upNext == UpNextState.AtCredits))
             ShowSkip(marker.Kind == MarkerKind.Intro ? "Skip Intro" : "Skip Credits", marker.EndSeconds);
-        else
+        else if (!ShowRecapSkip(position))
             HideSkip();
 
         if (skip.EvaluateAutoSkip(position) is { } auto)

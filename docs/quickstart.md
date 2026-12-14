@@ -106,12 +106,17 @@ The program, its Start-menu and desktop entries and its Open with entries are re
   under the timeline show the opening (orange), a recap (pink) and the credits (violet).
 - **Skip Recap** appears over the part of an episode that shows the previous one again (where
   an episode repeats the previous one's last scene after its title card, that is skipped
-  too). It is found by comparing the pictures of the two episodes, in the background and one episode
-  ahead, so the first episode you open in a sitting gets its button a minute or so late (or
-  not at all if the recap is short); from the next episode on it is there from the start. It
-  is a button only: a recap is never skipped by itself.
+  too). It is found by comparing the pictures of the two episodes, both after the opening
+  ("last time on …") and, where the opening comes later, before it ("Previously on …"). The
+  episode on screen and the next one are searched as they play; once the folder's openings and
+  credits are known, the rest of the folder's recaps are worked out in the background too
+  (a minute or two per episode), so from then on every episode has its button from the start.
+  The first episode of a first sitting can get it a minute or so late, or not at all if its
+  recap is short. It is a button only: a recap is never skipped by itself.
 - Move the mouse for the control bar: play/pause, timeline, ±10 s, previous / next, volume,
-  speed, audio track, subtitles, the episode list, **More** (⋯) and fullscreen. Click the
+  speed, audio track, subtitles, the episode list, **More** (⋯) and fullscreen. Previous goes
+  to the episode before in one press; left in the middle, the episode keeps its place and an
+  **Undo** (or U) takes you back to it. Home starts the episode on screen over. Click the
   picture to pause, double-click for fullscreen, scroll for volume. Audio and subtitle choices
   are remembered per series.
 - The Subtitles menu also sets the subtitles' **delay**, **size** and **height**, and the Audio
@@ -125,7 +130,7 @@ The program, its Start-menu and desktop entries and its Open with entries are re
   volume flyout, on the lock screen) with the episode's name and the same buttons.
 - The window reopens where you left it, at the size it had, maximised or fullscreen if it was.
 - Keys: Space pause · ← → 10 s (Shift: 60 s) · ↑ ↓ volume · M mute · F fullscreen ·
-  N / P next / previous episode · S or Enter skip · U or Ctrl+Z undo a skip · [ ] speed ·
+  N / P next / previous episode · Home start over · S or Enter skip · U or Ctrl+Z undo · [ ] speed ·
   A audio · C subtitles · 0–9 jump · H library · Ctrl+O open · Esc back ·
   **.** and **,** one frame forward / back · Z / X subtitles 0.1 s earlier / later (with Shift:
   the sound) · Ctrl+S screenshot · I mini player.

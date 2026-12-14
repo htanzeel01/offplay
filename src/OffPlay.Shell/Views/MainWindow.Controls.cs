@@ -26,7 +26,10 @@ public partial class MainWindow
     private const double SeekStepSeconds = 10;
     private const double LongSeekStepSeconds = 60;
     private const double VolumeStep = 5;
-    private const double RestartThresholdSeconds = 5;
+    private const double WayBackSeconds = 30;
+
+    /// <summary>The way back to the episode just left, offered when the one chosen has loaded.</summary>
+    private (string Title, Action Undo)? _toastWhenLoaded;
 
     private static readonly double[] SpeedSteps = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 
@@ -52,7 +55,7 @@ public partial class MainWindow
         SetSpeed: SetSpeed,
         ToggleFullscreen: ToggleFullscreen,
         Next: PlayNextManually,
-        Previous: PreviousOrRestart,
+        Previous: PlayPreviousEpisode,
         Replay: () => PlayEpisodeAt(_session?.CurrentIndex ?? -1, fromStart: true),
         OpenFile: OpenFileFromPicker,
         OpenPath: OpenPath,
@@ -200,21 +203,47 @@ public partial class MainWindow
     private void PlayNextManually()
     {
         if (_session?.Next is not null)
-            PlayEpisodeAt(_session.CurrentIndex + 1);
+            LeaveForEpisode(_session.CurrentIndex + 1, "Next episode: ");
         else if (_session is not null && _nextSeasonEpisode is not null)
             PlayNextSeason(viewerInitiated: true); // after a season's last episode, Next is the next season
     }
 
-    /// <summary>Like every player: back to the start of this episode first, the previous one on a second press.</summary>
-    private void PreviousOrRestart()
+    /// <summary>
+    /// One press, the previous episode. In a series, Back means the episode before: the
+    /// music-player habit of starting the track over first made it take two quick presses.
+    /// Starting this one over is Home (or the timeline); with no episode before, so is this.
+    /// </summary>
+    private void PlayPreviousEpisode()
     {
         if (_session is not { } session)
             return;
 
-        if (Player is { HasMedia: true } player && (player.PositionSeconds > RestartThresholdSeconds || session.Previous is null))
+        if (session.Previous is not null)
+            LeaveForEpisode(session.CurrentIndex - 1, "Previous episode: ");
+        else if (Player is { HasMedia: true })
             SeekTo(0);
-        else
-            PlayEpisodeAt(session.CurrentIndex - 1);
+    }
+
+    /// <summary>
+    /// Plays another episode at the viewer's word. Left in the middle, the place is kept and a
+    /// toast offers the way back to it (Undo, or U), so a press by mistake costs nothing.
+    /// </summary>
+    private void LeaveForEpisode(int index, string said)
+    {
+        if (_session is not { } session || index < 0 || index >= session.Items.Count)
+            return;
+
+        int left = session.CurrentIndex;
+        bool midway = Player is { HasMedia: true } player
+            && player.DurationSeconds > 0
+            && player.PositionSeconds > WayBackSeconds
+            && !IsFinishedAt(player.PositionSeconds, player.DurationSeconds);
+
+        // Shown once the episode has loaded: loading it takes down the toasts of the one before.
+        _toastWhenLoaded = midway
+            ? (said + DisplayTitle.FromFileName(session.Items[index].FileName), () => PlayEpisodeAt(left))
+            : null;
+        PlayEpisodeAt(index);
     }
 
     private async void OpenFileFromPicker()
@@ -510,7 +539,7 @@ public partial class MainWindow
                 return true;
 
             case Key.P or Key.MediaPreviousTrack:
-                PreviousOrRestart();
+                PlayPreviousEpisode();
                 return true;
 
             case Key.S or Key.Enter:

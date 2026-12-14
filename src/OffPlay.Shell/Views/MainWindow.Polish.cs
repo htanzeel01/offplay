@@ -491,7 +491,7 @@ public partial class MainWindow
                     PlayNextManually();
                 break;
             case PreviousTrack when _session is not null:
-                PreviousOrRestart();
+                PlayPreviousEpisode();
                 break;
             default:
                 return false;
