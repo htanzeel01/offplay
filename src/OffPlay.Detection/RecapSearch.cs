@@ -35,6 +35,15 @@ public static class RecapSearch
         => repository.Get(episodeHash) is { FinderVersion: RecapFinder.Version } done && done.PreviousHash == previousHash;
 
     /// <summary>
+    /// True when detection has finished with the file, so its intro and credits are as known as
+    /// they will be. An answer worked out before that is not kept: without the previous episode's
+    /// credits its last two minutes are left out as a guess, and with them, often, the very
+    /// scene the recap repeats (Dec 15, 2026: a "none" that stuck for good).
+    /// </summary>
+    public static bool IsSettled(MediaDatabase database, string hash)
+        => new AnalysisCacheRepository(database, DetectionService.DetectorVersion).IsAnalyzed(hash, MarkerSource.AudioFingerprint);
+
+    /// <summary>
     /// The recap in <paramref name="head"/> (an episode's frames from its start, or from its
     /// intro's end) given <paramref name="earlier"/>, the frames of the episode before.
     /// </summary>
@@ -76,7 +85,8 @@ public static class RecapSearch
         string episodeHash,
         EpisodeSections episode,
         int threads,
-        CancellationToken token)
+        CancellationToken token,
+        bool store = true)
     {
         string scratch = Path.Combine(Path.GetTempPath(), "offplay-recap-" + Guid.NewGuid().ToString("N")[..8] + ".bin");
         try
@@ -84,7 +94,7 @@ public static class RecapSearch
             return await FindAndStoreAsync(
                 async (path, start, length, cancel) => RecapFinder.Read(
                     await MediaTools.ReadFrameSignaturesAsync(ffmpeg, path, start, length, scratch, threads, cancel), start),
-                repository, previousPath, previousHash, previous, episodePath, episodeHash, episode, token);
+                repository, previousPath, previousHash, previous, episodePath, episodeHash, episode, token, store);
         }
         finally
         {
@@ -99,7 +109,7 @@ public static class RecapSearch
     }
 
     /// <summary>
-    /// <see cref="FindAndStoreAsync(string, RecapRepository, string, string, EpisodeSections, string, string, EpisodeSections, int, CancellationToken)"/>
+    /// <see cref="FindAndStoreAsync(string, RecapRepository, string, string, EpisodeSections, string, string, EpisodeSections, int, CancellationToken, bool)"/>
     /// with any way of reading pictures: <paramref name="readFrames"/> gets a file, the second to
     /// start at and how many seconds to read (null: to the end), and returns the frames from
     /// there, two a second (the phone reads them with its own video decoders).
@@ -113,7 +123,8 @@ public static class RecapSearch
         string episodePath,
         string episodeHash,
         EpisodeSections episode,
-        CancellationToken token)
+        CancellationToken token,
+        bool store = true)
     {
         double headStart = episode.IntroEnd ?? 0;
         double readFrom = BeforeIntro(episode) is null ? headStart : 0;
@@ -128,7 +139,8 @@ public static class RecapSearch
         var earlier = body.Where(frame => frame.Seconds < bodyEnd).ToList();
 
         RecapSpan? found = FindIn(head, earlier, episode);
-        repository.Save(new RecapResult(episodeHash, previousHash, found?.Start ?? 0, found?.End ?? 0, RecapFinder.Version));
+        if (store) // otherwise the answer holds for this playing only, and the pair is searched again later
+            repository.Save(new RecapResult(episodeHash, previousHash, found?.Start ?? 0, found?.End ?? 0, RecapFinder.Version));
         return found;
     }
 }

@@ -70,10 +70,12 @@ public partial class MainWindow
 
                     if (previous is not null)
                     {
-                        // A recap begins where the intro ends, and on a first open the intro takes
-                        // some seconds to be found: give it that time rather than store a recap
-                        // measured without it.
-                        for (int waited = 0; waited < 10 && repository.Get(hash) is null && KnownSections(hash, seriesId).IntroEnd is null; waited++)
+                        // The search needs both episodes' intros and credits: wait for detection to
+                        // finish with both (the worker does the episode on screen first, then its
+                        // neighbours), up to two minutes. Searched before that, the answer holds
+                        // for this playing only and is not kept.
+                        string previousHash = HashOf(previous);
+                        for (int waited = 0; waited < 60 && !(RecapSearch.IsSettled(database, hash) && RecapSearch.IsSettled(database, previousHash)); waited++)
                             await Task.Delay(TimeSpan.FromSeconds(2), token);
 
                         await FindRecapAsync(ffmpeg, repository, previous, path, seriesId, threads: 0, token);
@@ -103,12 +105,13 @@ public partial class MainWindow
         int threads,
         CancellationToken token)
     {
-        string episodeHash = _files?.GetOrComputeHash(episodePath) ?? OffPlay.Core.Files.FileHasher.ComputeHash(episodePath);
-        string previousHash = _files?.GetOrComputeHash(previousPath) ?? OffPlay.Core.Files.FileHasher.ComputeHash(previousPath);
+        string episodeHash = HashOf(episodePath);
+        string previousHash = HashOf(previousPath);
 
         if (RecapSearch.IsDone(repository, episodeHash, previousHash))
             return; // looked already, whether or not there was one
 
+        bool settled = _database is { } database && RecapSearch.IsSettled(database, episodeHash) && RecapSearch.IsSettled(database, previousHash);
         var watch = Stopwatch.StartNew();
         RecapSpan? found = await RecapSearch.FindAndStoreAsync(
             ffmpeg,
@@ -120,12 +123,14 @@ public partial class MainWindow
             episodeHash,
             KnownSections(episodeHash, seriesId),
             threads,
-            token);
+            token,
+            store: settled);
 
         string name = Path.GetFileName(episodePath);
+        string kept = settled ? "" : "; not kept, detection had not finished with both episodes";
         Diagnostics.Log(found is { } span
-            ? string.Create(CultureInfo.InvariantCulture, $"Recap: {span.Start:0.0}-{span.End:0.0} s in {name} ({span.Frames} frames seen before, {watch.Elapsed.TotalSeconds:0.0} s).")
-            : string.Create(CultureInfo.InvariantCulture, $"Recap: none in {name} ({watch.Elapsed.TotalSeconds:0.0} s)."));
+            ? string.Create(CultureInfo.InvariantCulture, $"Recap: {span.Start:0.0}-{span.End:0.0} s in {name} ({span.Frames} frames seen before, {watch.Elapsed.TotalSeconds:0.0} s{kept}).")
+            : string.Create(CultureInfo.InvariantCulture, $"Recap: none in {name} ({watch.Elapsed.TotalSeconds:0.0} s{kept})."));
 
         if (found is { } recap)
         {
@@ -154,6 +159,8 @@ public partial class MainWindow
                 Diagnostics.Log("Recap load failed: " + ex.Message);
             }
         });
+
+    private string HashOf(string path) => _files?.GetOrComputeHash(path) ?? OffPlay.Core.Files.FileHasher.ComputeHash(path);
 
     /// <summary>Where a file's intro lies and its credits begin, as far as the store knows.</summary>
     private EpisodeSections KnownSections(string hash, string? seriesId)

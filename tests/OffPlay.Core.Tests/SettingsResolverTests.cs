@@ -11,6 +11,7 @@ public class SettingsResolverTests
 
         Assert.False(settings.AutoSkipIntro);
         Assert.False(settings.AutoSkipCredits);
+        Assert.False(settings.AutoSkipRecap); // opt-in, as the other auto-skips
         Assert.True(settings.AutoNext);
         Assert.Equal(10, settings.UpNextCountdownSeconds);
         Assert.Equal(3, settings.StillWatchingAfterNAutoPlays);

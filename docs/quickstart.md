@@ -111,8 +111,10 @@ The program, its Start-menu and desktop entries and its Open with entries are re
   episode on screen and the next one are searched as they play; once the folder's openings and
   credits are known, the rest of the folder's recaps are worked out in the background too
   (a minute or two per episode), so from then on every episode has its button from the start.
-  The first episode of a first sitting can get it a minute or so late, or not at all if its
-  recap is short. It is a button only: a recap is never skipped by itself.
+  On a first sitting the search waits for the openings and credits to be found (up to two
+  minutes), so the first episode can get its button late, or not at all if its recap is
+  short. *Auto-skip recap* on the ⚙ card (off at first) skips a found recap by itself, once
+  per episode, with **Undo**.
 - Move the mouse for the control bar: play/pause, timeline, ±10 s, previous / next, volume,
   speed, audio track, subtitles, the episode list, **More** (⋯) and fullscreen. Previous goes
   to the episode before in one press; left in the middle, the episode keeps its place and an

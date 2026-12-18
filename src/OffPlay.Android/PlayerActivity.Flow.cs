@@ -109,7 +109,7 @@ public sealed partial class PlayerActivity
         string path = plan.Path, folder = plan.Folder;
         AppLog.Info($"Open {path} ({_session.CurrentIndex + 1} of {_session.Items.Count} in {folder}); " +
                     $"auto-next={_settings.AutoNext}, up-next-at-credits={_settings.UpNextAtCredits}, " +
-                    $"auto-skip intro={_settings.AutoSkipIntro} credits={_settings.AutoSkipCredits}.");
+                    $"auto-skip intro={_settings.AutoSkipIntro} credits={_settings.AutoSkipCredits} recap={_settings.AutoSkipRecap}.");
         LoadCurrent();
         StartDetection();
     }
@@ -346,6 +346,7 @@ public sealed partial class PlayerActivity
             $"toast={(_toast.Visibility == ViewStates.Visible ? _toastText.Text : "-")}",
             $"watched={_markedWatched}",
             $"surface={_surface?.IsAttached ?? false}",
+            $"vol={SwipeState()}",
             "taps=" + TapTargets()));
     }
 
@@ -760,6 +761,7 @@ public sealed partial class PlayerActivity
             "Show Up next when the credits start",
             "Skip intros automatically",
             "Skip credits automatically",
+            "Skip recaps automatically",
             "Skip the intro in a season's first episode too",
             "Ask \"Still watching?\" after 3 episodes",
             "Decode video in hardware (faster, saves battery)",
@@ -768,8 +770,8 @@ public sealed partial class PlayerActivity
         bool[] on =
         [
             global.AutoNext, global.UpNextAtCredits, global.AutoSkipIntro,
-            global.AutoSkipCredits, global.SkipIntroInFirstEpisodeOfSeason, global.StillWatchingPrompt,
-            hardware,
+            global.AutoSkipCredits, global.AutoSkipRecap, global.SkipIntroInFirstEpisodeOfSeason,
+            global.StillWatchingPrompt, hardware,
         ];
 
         new AlertDialog.Builder(this, Android.Resource.Style.ThemeMaterialDialogAlert)
@@ -783,28 +785,29 @@ public sealed partial class PlayerActivity
                     UpNextAtCredits = on[1],
                     AutoSkipIntro = on[2],
                     AutoSkipCredits = on[3],
-                    SkipIntroInFirstEpisodeOfSeason = on[4],
-                    StillWatchingPrompt = on[5],
+                    AutoSkipRecap = on[4],
+                    SkipIntroInFirstEpisodeOfSeason = on[5],
+                    StillWatchingPrompt = on[6],
                 };
                 AppServices.SaveGlobalSettings(changed);
-                if (on[6] != hardware)
+                if (on[7] != hardware)
                 {
-                    AppServices.HardwareDecoding = on[6];
+                    AppServices.HardwareDecoding = on[7];
                     try
                     {
-                        _player?.SetProperty("hwdec", AndroidEngine.HardwareDecoder(on[6]));
+                        _player?.SetProperty("hwdec", AndroidEngine.HardwareDecoder(on[7]));
                     }
                     catch (Exception ex)
                     {
                         AppLog.Info("Decoder not switched: " + ex.Message);
                     }
-                    AppLog.Info($"Hardware decoding: {(on[6] ? "on" : "off")}.");
+                    AppLog.Info($"Hardware decoding: {(on[7] ? "on" : "off")}.");
                 }
                 _settings = AppServices.LoadSettings(_seriesId);
                 _autoNext = new AutoNextCoordinator(_settings.EffectiveStillWatchingAfter);
                 _skip = null;
                 AppLog.Info($"Settings: auto-next={changed.AutoNext}, up-next-at-credits={changed.UpNextAtCredits}, " +
-                            $"auto-skip intro={changed.AutoSkipIntro} credits={changed.AutoSkipCredits}, " +
+                            $"auto-skip intro={changed.AutoSkipIntro} credits={changed.AutoSkipCredits} recap={changed.AutoSkipRecap}, " +
                             $"first-episode={changed.SkipIntroInFirstEpisodeOfSeason}, still-watching={changed.StillWatchingPrompt}.");
                 HideSystemBars();
             })!

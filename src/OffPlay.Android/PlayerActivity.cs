@@ -289,9 +289,30 @@ public sealed partial class PlayerActivity : Activity
         _root.AddView(video, Ui.Frame(Ui.Match, Ui.Match, GravityFlags.Center));
 
         // Taps on the picture: one shows or hides the controls; two on a side jump 10 s.
+        // Swipes: sideways seeks, up and down sets the volume (right) or brightness (left).
         var touch = new View(this) { ContentDescription = "Video area" };
         var gestures = new GestureDetector(this, new Gestures(this));
-        touch.Touch += (_, e) => { gestures.OnTouchEvent(e.Event!); e.Handled = true; };
+        touch.Touch += (_, e) =>
+        {
+            MotionEvent motion = e.Event!;
+            if (TrackSwipe(motion, out bool began))
+            {
+                if (began)
+                {
+                    // The touch became a swipe: it is no tap, so the tap detector forgets it.
+                    MotionEvent cancel = MotionEvent.Obtain(motion)!;
+                    cancel.Action = MotionEventActions.Cancel;
+                    gestures.OnTouchEvent(cancel);
+                    cancel.Recycle();
+                }
+            }
+            else
+            {
+                gestures.OnTouchEvent(motion);
+            }
+
+            e.Handled = true;
+        };
         _root.AddView(touch, Ui.Frame(Ui.Match, Ui.Match, GravityFlags.Center));
 
         _spinner = new ProgressBar(this) { Indeterminate = true, Visibility = ViewStates.Gone };
@@ -302,6 +323,7 @@ public sealed partial class PlayerActivity : Activity
         _seekHint.SetPadding(Ui.Dp(this, 18), Ui.Dp(this, 8), Ui.Dp(this, 18), Ui.Dp(this, 8));
         _seekHint.Visibility = ViewStates.Gone;
         _root.AddView(_seekHint, Ui.Frame(Ui.Wrap, Ui.Wrap, GravityFlags.Center));
+        BuildSwipePanel();
 
         BuildControls();
         BuildFloatingPieces();
@@ -564,6 +586,7 @@ public sealed partial class PlayerActivity : Activity
             HideToast();
         if (_seekHint.Visibility == ViewStates.Visible && now > _seekHintUntil)
             _seekHint.Visibility = ViewStates.Gone;
+        UpdateSwipePanel();
     }
 
     private sealed class Gestures(PlayerActivity activity) : GestureDetector.SimpleOnGestureListener

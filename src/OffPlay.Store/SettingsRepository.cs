@@ -65,6 +65,7 @@ public static class PlayerSettingsCodec
 {
     public const string KeyAutoSkipIntro = "auto_skip_intro";
     public const string KeyAutoSkipCredits = "auto_skip_credits";
+    public const string KeyAutoSkipRecap = "auto_skip_recap";
     public const string KeyAutoNext = "auto_next";
     public const string KeyUpNextCountdownSeconds = "up_next_countdown_seconds";
     public const string KeyStillWatchingPrompt = "still_watching_enabled";
@@ -78,6 +79,7 @@ public static class PlayerSettingsCodec
     {
         KeyAutoSkipIntro,
         KeyAutoSkipCredits,
+        KeyAutoSkipRecap,
         KeyAutoNext,
         KeyUpNextCountdownSeconds,
         KeySkipIntroInFirstEpisodeOfSeason,
@@ -92,6 +94,7 @@ public static class PlayerSettingsCodec
 
         if (TryGetBool(KeyAutoSkipIntro, out var b1)) result = result with { AutoSkipIntro = b1 };
         if (TryGetBool(KeyAutoSkipCredits, out var b2)) result = result with { AutoSkipCredits = b2 };
+        if (TryGetBool(KeyAutoSkipRecap, out var b8)) result = result with { AutoSkipRecap = b8 };
         if (TryGetBool(KeyAutoNext, out var b3)) result = result with { AutoNext = b3 };
         if (TryGetInt(KeyUpNextCountdownSeconds, out var i1)) result = result with { UpNextCountdownSeconds = i1 };
         if (TryGetBool(KeyStillWatchingPrompt, out var b6)) result = result with { StillWatchingPrompt = b6 };
@@ -121,6 +124,7 @@ public static class PlayerSettingsCodec
         {
             [KeyAutoSkipIntro] = settings.AutoSkipIntro.ToString(),
             [KeyAutoSkipCredits] = settings.AutoSkipCredits.ToString(),
+            [KeyAutoSkipRecap] = settings.AutoSkipRecap.ToString(),
             [KeyAutoNext] = settings.AutoNext.ToString(),
             [KeyUpNextCountdownSeconds] = settings.UpNextCountdownSeconds.ToString(),
             [KeyStillWatchingPrompt] = settings.StillWatchingPrompt.ToString(),
@@ -136,6 +140,7 @@ public static class PlayerSettingsCodec
         {
             [KeyAutoSkipIntro] = settings.AutoSkipIntro.ToString(),
             [KeyAutoSkipCredits] = settings.AutoSkipCredits.ToString(),
+            [KeyAutoSkipRecap] = settings.AutoSkipRecap.ToString(),
             [KeyAutoNext] = settings.AutoNext.ToString(),
             [KeyUpNextCountdownSeconds] = settings.UpNextCountdownSeconds.ToString(),
             [KeySkipIntroInFirstEpisodeOfSeason] = settings.SkipIntroInFirstEpisodeOfSeason.ToString(),

@@ -162,7 +162,8 @@ internal static class SessionCommand
 
             string path = paths[index], previous = paths[index - 1];
             if (!hashes.TryGetValue(path, out string? hash) || !hashes.TryGetValue(previous, out string? previousHash)
-                || RecapSearch.IsDone(recaps, hash, previousHash))
+                || RecapSearch.IsDone(recaps, hash, previousHash)
+                || !RecapSearch.IsSettled(database, hash) || !RecapSearch.IsSettled(database, previousHash)) // (a file detection could not read)
             {
                 continue;
             }

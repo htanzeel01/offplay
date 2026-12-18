@@ -89,17 +89,19 @@ public class MarkersAndSettingsTests : IDisposable
             new Dictionary<string, string>
             {
                 [PlayerSettingsCodec.KeyAutoSkipIntro] = "true",
+                [PlayerSettingsCodec.KeyAutoSkipRecap] = "true",
                 [PlayerSettingsCodec.KeyUpNextCountdownSeconds] = "15",
                 [PlayerSettingsCodec.KeyStillWatchingAfterNAutoPlays] = "not-a-number", // ignored, keeps default
             },
             baseline);
 
         Assert.True(loaded.AutoSkipIntro);
+        Assert.True(loaded.AutoSkipRecap);
         Assert.True(loaded.UpNextAtCredits); // on unless a row says otherwise
         Assert.Equal(15, loaded.UpNextCountdownSeconds);
         Assert.Equal(baseline.StillWatchingAfterNAutoPlays, loaded.StillWatchingAfterNAutoPlays);
 
-        Assert.Equal(9, PlayerSettingsCodec.FromGlobal(loaded).Count);
-        Assert.Equal(7, PlayerSettingsCodec.FromSeriesOverlay(loaded).Count); // still-watching is global-only per the plan matrix
+        Assert.Equal(10, PlayerSettingsCodec.FromGlobal(loaded).Count);
+        Assert.Equal(8, PlayerSettingsCodec.FromSeriesOverlay(loaded).Count); // still-watching is global-only per the plan matrix
     }
 }

@@ -252,6 +252,10 @@
                     <ToggleSwitch Grid.Column="1" x:Name="AutoSkipCreditsToggle" OnContent="" OffContent="" MinWidth="0" IsCheckedChanged="OnAutoSkipCreditsChanged" />
                 </Grid>
                 <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Auto-skip recap" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <ToggleSwitch Grid.Column="1" x:Name="AutoSkipRecapToggle" OnContent="" OffContent="" MinWidth="0" IsCheckedChanged="OnAutoSkipRecapChanged" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto">
                     <TextBlock x:Name="SkipIntroFirstEpisodeLabel" Text="Skip intro in a season's first episode" VerticalAlignment="Center" TextWrapping="Wrap" />
                     <ToggleSwitch Grid.Column="1" x:Name="SkipIntroFirstEpisodeToggle" OnContent="" OffContent="" MinWidth="0" IsCheckedChanged="OnSkipIntroFirstEpisodeChanged" />
                 </Grid>

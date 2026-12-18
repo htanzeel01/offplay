@@ -93,6 +93,7 @@ public partial class MainWindow
             new OverlayWindow.SettingsCardCallbacks(
                 SetAutoSkipIntro,
                 SetAutoSkipCredits,
+                SetAutoSkipRecap,
                 SetAutoNext,
                 SetUpNextCountdownSeconds,
                 SetStillWatchingPrompt,
@@ -122,6 +123,9 @@ public partial class MainWindow
 
     private void SetAutoSkipCredits(bool value)
         => ChangeSetting(PlayerSettingsCodec.KeyAutoSkipCredits, value.ToString(), (session, v) => session.AutoSkipCredits = v);
+
+    private void SetAutoSkipRecap(bool value)
+        => ChangeSetting(PlayerSettingsCodec.KeyAutoSkipRecap, value.ToString(), (session, v) => session.AutoSkipRecap = v);
 
     private void SetAutoNext(bool value)
         => ChangeSetting(PlayerSettingsCodec.KeyAutoNext, value.ToString(), (session, v) => session.AutoNext = v);

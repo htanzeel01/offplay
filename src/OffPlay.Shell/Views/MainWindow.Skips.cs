@@ -21,6 +21,9 @@ public partial class MainWindow
     /// marker is a new object with slightly different times.</summary>
     private readonly HashSet<MarkerKind> _autoSkippedKinds = new();
 
+    /// <summary>The recap of the file on screen was skipped by itself once already (and perhaps undone).</summary>
+    private bool _recapAutoSkipped;
+
     private void StartSkipServices()
     {
         _skipPollTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
@@ -54,6 +57,7 @@ public partial class MainWindow
 
         PlaybackOverlay?.HideSkipButton(); // the next poll shows it again if it still applies
         _autoSkippedKinds.Clear();
+        _recapAutoSkipped = false;
         if (_keepToastThroughNextFile)
             _keepToastThroughNextFile = false; // "Can't play …" outlives the switch to the next file
         else
@@ -100,7 +104,7 @@ public partial class MainWindow
                     _settings.SkipIntroInFirstEpisodeOfSeason),
                 DetermineIsFirstEpisodeOfSeason());
 
-            Diagnostics.Log($"Skip markers: {markers.Count} (auto-skip intro={_settings.AutoSkipIntro}, credits={_settings.AutoSkipCredits}).");
+            Diagnostics.Log($"Skip markers: {markers.Count} (auto-skip intro={_settings.AutoSkipIntro}, credits={_settings.AutoSkipCredits}, recap={_settings.AutoSkipRecap}).");
 
             foreach (Marker alreadySkipped in markers.Where(m => _autoSkippedKinds.Contains(m.Kind)))
                 _skipCoordinator.MarkAutoSkipped(alreadySkipped);
@@ -121,9 +125,21 @@ public partial class MainWindow
         }
         else if (_recap is { } recap && position >= recap.Start && position < recap.End - 1)
         {
-            // A button only, whatever the auto-skip settings say: a recap is found by eye, not marked.
             double target = recap.End;
-            PlaybackOverlay?.ShowSkipButton("Skip Recap", () => Engine(p => p.SeekAbsolute(target)));
+            if (_settings.AutoSkipRecap && !_recapAutoSkipped && position < recap.End - 3)
+            {
+                // Once per playing, as the intro: after Undo the recap plays.
+                _recapAutoSkipped = true;
+                double backTo = recap.Start;
+                Engine(p => p.SeekAbsolute(target));
+                PlaybackOverlay?.HideSkipButton();
+                PlaybackOverlay?.ShowToast("Recap skipped", OverlayWindow.UndoLabel, () => Engine(p => p.SeekAbsolute(backTo)));
+                Diagnostics.Log(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Auto-skip recap: {position:0.0} -> {target:0.0} s."));
+            }
+            else
+            {
+                PlaybackOverlay?.ShowSkipButton("Skip Recap", () => Engine(p => p.SeekAbsolute(target)));
+            }
         }
         else
         {

@@ -23,11 +23,15 @@ public sealed partial class PlayerActivity
 
     private CancellationTokenSource? _recapWork;
 
+    /// <summary>The recap of the file on screen was skipped by itself once already (and perhaps undone).</summary>
+    private bool _recapAutoSkipped;
+
     private void StopRecapSearch()
     {
         _recapWork?.Cancel();
         _recapWork = null;
         _recap = null;
+        _recapAutoSkipped = false;
     }
 
     /// <summary>
@@ -126,6 +130,9 @@ public sealed partial class PlayerActivity
             token.ThrowIfCancellationRequested();
         }
 
+        // Searched before detection finished with both, the answer holds for this playing only:
+        // kept, a "none" would stand for good (Dec 15, 2026, on Windows).
+        bool settled = analysed.IsAnalyzed(episodeHash, MarkerSource.AudioFingerprint) && analysed.IsAnalyzed(previousHash, MarkerSource.AudioFingerprint);
         EpisodeSections previous = KnownSections(database, previousHash, seriesId);
         EpisodeSections episode = KnownSections(database, episodeHash, seriesId);
         string introEnd = episode.IntroEnd is { } end ? Invariant($"{end:0.0} s") : "unknown";
@@ -135,12 +142,13 @@ public sealed partial class PlayerActivity
         var watch = System.Diagnostics.Stopwatch.StartNew();
         RecapSpan? found = RecapSearch.FindAndStoreAsync(
                 (file, start, length, cancel) => Task.FromResult(RecapFrames.Read(file, start, length, cancel)),
-                repository, previousPath, previousHash, previous, episodePath, episodeHash, episode, token)
+                repository, previousPath, previousHash, previous, episodePath, episodeHash, episode, token, store: settled)
             .GetAwaiter().GetResult();
 
+        string kept = settled ? "" : "; not kept, detection had not finished with both episodes";
         AppLog.Info(found is { } span
-            ? Invariant($"Recap: {span.Start:0.0}-{span.End:0.0} s in {name} ({span.Frames} frames seen before, {watch.Elapsed.TotalSeconds:0} s).")
-            : Invariant($"Recap: none in {name} ({watch.Elapsed.TotalSeconds:0} s)."));
+            ? Invariant($"Recap: {span.Start:0.0}-{span.End:0.0} s in {name} ({span.Frames} frames seen before, {watch.Elapsed.TotalSeconds:0} s{kept}).")
+            : Invariant($"Recap: none in {name} ({watch.Elapsed.TotalSeconds:0} s{kept})."));
 
         if (found is { } recap)
         {
@@ -163,11 +171,25 @@ public sealed partial class PlayerActivity
         return EpisodeSections.From(MarkerSet.Compose([], fingerprints, manual));
     }
 
-    /// <summary>The Skip Recap button, when no intro or credits button is up: over the recap, up to its last second.</summary>
+    /// <summary>
+    /// The Skip Recap button, when no intro or credits button is up: over the recap, up to its last
+    /// second. With "Skip recaps automatically" on, the recap is skipped once per playing, with Undo.
+    /// </summary>
     private bool ShowRecapSkip(double position)
     {
         if (_recap is not { } recap || position < recap.Start || position >= recap.End - 1)
             return false;
+
+        if (_settings.AutoSkipRecap && !_recapAutoSkipped && position < recap.End - 3)
+        {
+            _recapAutoSkipped = true;
+            AppLog.Info(Invariant($"Auto-skip recap: {position:F1} -> {recap.End:F1} s."));
+            double back = recap.Start;
+            SeekTo(recap.End, "auto-skip recap");
+            ShowToast("Skipped recap", "Undo", () => SeekTo(back, "undo"));
+            return false;
+        }
+
         ShowSkip("Skip Recap", recap.End);
         return true;
     }

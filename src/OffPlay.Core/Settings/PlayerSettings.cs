@@ -10,6 +10,9 @@ public sealed record PlayerSettings
 
     public bool AutoSkipCredits { get; init; }
 
+    /// <summary>Skip a found recap by itself (with Undo). Off by default, as the other auto-skips.</summary>
+    public bool AutoSkipRecap { get; init; }
+
     public bool AutoNext { get; init; } = true;
 
     public int UpNextCountdownSeconds { get; init; } = 10;

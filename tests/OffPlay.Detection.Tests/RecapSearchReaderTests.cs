@@ -1,3 +1,4 @@
+using OffPlay.Core.Markers;
 using OffPlay.Detection;
 using OffPlay.Store;
 
@@ -112,5 +113,37 @@ public sealed class RecapSearchReaderTests : IDisposable
         Assert.Null(recap);
         Assert.True(RecapSearch.IsDone(repository, "hash-episode", "hash-previous"));
         Assert.False(repository.Get("hash-episode")!.Found);
+    }
+
+    [Fact]
+    public async Task An_answer_from_before_detection_finished_is_used_but_not_kept()
+    {
+        // Dec 15, 2026: a "none" measured while the previous episode's credits were unknown
+        // stood for good. Not stored, the pair is searched again once detection has finished.
+        var reader = new Reader(second => (int)(second * 2), second => 50_000 + (int)(second * 2), previousLength: 1450);
+        var repository = new RecapRepository(_database);
+
+        RecapSpan? recap = await RecapSearch.FindAndStoreAsync(
+            reader.Read, repository,
+            "previous", "hash-previous", new EpisodeSections(0, 110, null),
+            "episode", "hash-episode", new EpisodeSections(0, 110, 1330),
+            CancellationToken.None,
+            store: false);
+
+        Assert.Null(recap);
+        Assert.Null(repository.Get("hash-episode"));
+        Assert.False(RecapSearch.IsDone(repository, "hash-episode", "hash-previous"));
+    }
+
+    [Fact]
+    public void A_file_is_settled_once_the_current_detector_has_analysed_it()
+    {
+        Assert.False(RecapSearch.IsSettled(_database, "hash-episode"));
+
+        new AnalysisCacheRepository(_database, DetectionService.DetectorVersion - 1).MarkAnalyzed("hash-episode", MarkerSource.AudioFingerprint);
+        Assert.False(RecapSearch.IsSettled(_database, "hash-episode")); // an older detector's look does not count
+
+        new AnalysisCacheRepository(_database, DetectionService.DetectorVersion).MarkAnalyzed("hash-episode", MarkerSource.AudioFingerprint);
+        Assert.True(RecapSearch.IsSettled(_database, "hash-episode"));
     }
 }

@@ -74,7 +74,7 @@ public partial class MainWindow
 
         if (_database is not null)
         {
-            Diagnostics.Log("Settings loaded: auto-skip intro=" + _settings.AutoSkipIntro + ", credits=" + _settings.AutoSkipCredits + ".");
+            Diagnostics.Log("Settings loaded: auto-skip intro=" + _settings.AutoSkipIntro + ", credits=" + _settings.AutoSkipCredits + ", recap=" + _settings.AutoSkipRecap + ".");
             RestoreVolume();
         }
 

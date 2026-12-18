@@ -24,6 +24,7 @@ public partial class OverlayWindow
     public sealed record SettingsCardCallbacks(
         Action<bool> SetAutoSkipIntro,
         Action<bool> SetAutoSkipCredits,
+        Action<bool> SetAutoSkipRecap,
         Action<bool> SetAutoNext,
         Action<int> SetUpNextCountdownSeconds,
         Action<bool> SetStillWatchingPrompt,
@@ -85,6 +86,7 @@ public partial class OverlayWindow
         var settings = state.Settings;
         AutoSkipIntroToggle.IsChecked = settings.AutoSkipIntro;
         AutoSkipCreditsToggle.IsChecked = settings.AutoSkipCredits;
+        AutoSkipRecapToggle.IsChecked = settings.AutoSkipRecap;
         AutoNextToggle.IsChecked = settings.AutoNext;
         SkipIntroFirstEpisodeToggle.IsChecked = settings.SkipIntroInFirstEpisodeOfSeason;
         NextSeasonToggle.IsChecked = settings.ContinueIntoNextSeasonFolder;
@@ -177,6 +179,9 @@ public partial class OverlayWindow
 
     private void OnAutoSkipCreditsChanged(object? sender, RoutedEventArgs e)
         => _settingsCallbacks?.SetAutoSkipCredits(AutoSkipCreditsToggle.IsChecked == true);
+
+    private void OnAutoSkipRecapChanged(object? sender, RoutedEventArgs e)
+        => _settingsCallbacks?.SetAutoSkipRecap(AutoSkipRecapToggle.IsChecked == true);
 
     private void OnAutoNextChanged(object? sender, RoutedEventArgs e)
         => _settingsCallbacks?.SetAutoNext(AutoNextToggle.IsChecked == true);

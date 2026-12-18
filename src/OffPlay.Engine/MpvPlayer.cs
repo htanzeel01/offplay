@@ -114,6 +114,10 @@ public sealed partial class MpvPlayer : IDisposable
     public void SeekAbsolute(double seconds)
         => Check(Command("seek", Invariant(Math.Max(0, seconds)), "absolute"), "seek");
 
+    /// <summary>A quick jump to the nearest key frame, for following a finger or a drag; an exact seek should end it.</summary>
+    public void SeekAbsoluteFast(double seconds)
+        => Check(Command("seek", Invariant(Math.Max(0, seconds)), "absolute+keyframes"), "seek");
+
     /// <summary>Frame-accurate jump relative to the current position (the ±10 s buttons).</summary>
     public void SeekRelative(double seconds)
         => Check(Command("seek", Invariant(seconds), "relative+exact"), "seek");

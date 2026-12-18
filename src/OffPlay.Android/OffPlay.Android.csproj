@@ -14,8 +14,8 @@
     <AssemblyName>OffPlay.Android</AssemblyName>
     <ApplicationId>app.offplay.player</ApplicationId>
     <ApplicationTitle>OffPlay</ApplicationTitle>
-    <ApplicationVersion>103</ApplicationVersion>
-    <ApplicationDisplayVersion>1.0.3</ApplicationDisplayVersion>
+    <ApplicationVersion>104</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0.4</ApplicationDisplayVersion>
     <!-- Phones (arm64) and the emulator on a PC (x64). -->
     <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
     <AndroidPackageFormat>apk</AndroidPackageFormat>

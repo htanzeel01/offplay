@@ -13,6 +13,8 @@ Sections, in order:
   browser    the folder list: storage, folders, episodes in playing order; open one
   playback   the opened episode plays, at the opened file, with picture and sound output
   controls   tap to show controls, pause and play, +/-10 s buttons, double taps, timeline
+  swipe      a sideways swipe seeks, up and down on the right sets the media volume, on the
+             left the brightness; a swipe is no tap
   skip       Skip Intro from the file's chapters
   upnext     Up next when the credits start; Play now; watched mark
   autonext   Watch credits, the end of the file, the countdown plays the next episode
@@ -33,7 +35,7 @@ at install.
 #>
 param(
     [string]$Apk,
-    [string[]]$Only = @('install', 'browser', 'playback', 'controls', 'skip', 'upnext', 'autonext', 'resume', 'autoskip', 'subtitles', 'endfolder', 'marks', 'detect', 'recap', 'real', 'lifecycle', 'openwith'),
+    [string[]]$Only = @('install', 'browser', 'playback', 'controls', 'swipe', 'skip', 'upnext', 'autonext', 'resume', 'autoskip', 'subtitles', 'endfolder', 'marks', 'detect', 'recap', 'real', 'lifecycle', 'openwith'),
     [string]$Media,
     [string[]]$Real = @(),
     [int]$RealCount = 2,
@@ -421,6 +423,64 @@ $sections['playback'] = {
     # (Over 3 s; the emulator's stand-in video chip may run below real time on a busy PC, and
     # real-time speed is measured in 'real' with the app's processor decoder.)
     Check 'the position advances while playing' ((Num $s2.pos) - (Num $s1.pos) -gt 1) "$($s1.pos) -> $($s2.pos) in 3 s"
+}
+
+# A real finger swipe: "input swipe" moves from one point to another in the given time.
+function Swipe([double]$fx1, [double]$fy1, [double]$fx2, [double]$fy2, [int]$ms = 600) {
+    $w, $h = ScreenSize
+    [void](Shell "input swipe $([int]($w * $fx1)) $([int]($h * $fy1)) $([int]($w * $fx2)) $([int]($h * $fy2)) $ms")
+    Start-Sleep -Milliseconds 900
+}
+
+function MediaVolume { if ((State).vol -match '^(\d+)/(\d+)$') { return @([int]$Matches[1], [int]$Matches[2]) }; return @(-1, -1) }
+
+$sections['swipe'] = {
+    SeekToFraction 0.2
+    [void](WaitState { param($s) (Num $s.pos) -lt 25 } 4)
+    $s = State
+    if ($s.controls -eq 'True') { TapPicture }
+    [void](WaitState { param($s) $s.controls -eq 'False' } 8)
+    ClearLog
+    [void](WaitState { param($s) [bool]$s.pos } 5) # (the next state line, after the log was cleared)
+
+    # 120 s per screen width: a quarter of the screen is 30 s.
+    $before = Num (State).pos
+    Swipe 0.35 0.45 0.60 0.45
+    $after = WaitState { param($s) (Num $s.pos) -ge $before + 26 -and (Num $s.pos) -le $before + 36 } 4
+    Check 'a swipe to the right seeks ahead, about 30 s for a quarter of the screen' ([bool]$after) "$before -> $($after.pos); $(AppLines | Where-Object { $_ -match 'Swipe seek' } | Select-Object -Last 1)"
+    $s = State
+    Check 'a swipe is no tap: the controls stay hidden and it keeps playing' ($s.controls -eq 'False' -and $s.paused -eq 'False') "controls $($s.controls), paused $($s.paused)"
+    $before = Num (State).pos
+    Swipe 0.60 0.45 0.35 0.45
+    $after = WaitState { param($s) (Num $s.pos) -le $before - 24 -and (Num $s.pos) -ge $before - 34 } 4
+    Check 'a swipe to the left seeks back' ([bool]$after) "$before -> $($after.pos)"
+
+    # Volume: the phone's own media volume, which Android itself reports.
+    Swipe 0.80 0.25 0.80 0.85
+    $low, $max = MediaVolume
+    Swipe 0.80 0.80 0.80 0.40
+    $high, $max = MediaVolume
+    $android = "$((Shell 'cmd media_session volume --stream 3 --get') -join ' ')"
+    Check 'up and down on the right half lowers and raises the media volume' ($max -gt 0 -and $high -gt $low) "after down $low/$max, after up $high/$max; Android: $($android.Trim())"
+    Check 'the volume is the phone''s own' ($android -match "volume is $high\b") $android.Trim()
+
+    # Brightness: this window's only (Android's setting is left as it is).
+    $system = "$(Shell 'settings get system screen_brightness')".Trim()
+    Swipe 0.20 0.80 0.20 0.55
+    $b1 = Num (State).bright
+    Swipe 0.20 0.55 0.20 0.80
+    $b2 = Num (State).bright
+    Check 'up and down on the left half raises and lowers the brightness' ($b1 -gt 0 -and $b2 -lt $b1) "after up $b1, after down $b2; $(AppLines | Where-Object { $_ -match 'Swipe brightness' } | Select-Object -Last 1)"
+    Check 'the phone''s own brightness setting is untouched' ("$(Shell 'settings get system screen_brightness')".Trim() -eq $system) "setting $system"
+
+    # A swipe that starts at the screen's edge is Android's (back gesture): no seek.
+    $seeks = @(AppLines | Where-Object { $_ -match 'Swipe seek' }).Count
+    $before = Num (State).pos
+    Swipe 0.005 0.45 0.30 0.45
+    Start-Sleep -Milliseconds 600
+    $after = Num (State).pos
+    Check 'a swipe from the very edge is left to Android' (@(AppLines | Where-Object { $_ -match 'Swipe seek' }).Count -eq $seeks -and [math]::Abs($after - $before) -lt 10) "pos $before -> $after"
+    StartBrowser; PlayFile "$Sample/Sample Show - S01E02.mkv"; Start-Sleep -Seconds 2
 }
 
 $sections['controls'] = {
@@ -843,6 +903,16 @@ $sections['recap'] = {
     } while ((Get-Date) -lt $end)
     Check 'the answer is stored: opened again, it is known at once and not looked for again' ([bool]$known -and [bool]$again) "$known"
     [void](Press 'Pause')
+
+    # Opt-in: with "Skip recaps automatically" on, the recap is skipped by itself, with Undo.
+    SetSetting 'Skip recaps automatically' $true
+    SeekToFraction (($span[0] - 4) / $dur)
+    [void](Press 'Play')
+    $auto = WaitLog 'Auto-skip recap: ' 20
+    $s = WaitState { param($s) (Num $s.pos) -ge $span[1] - 1 } 6
+    Check 'switched on, the recap is skipped by itself' ([bool]$auto -and [bool]$s -and (Num $s.pos) -lt $span[1] + 5) ("$auto; position $(if ($s) { $s.pos } else { (State).pos })")
+    [void](Press 'Pause')
+    SetSetting 'Skip recaps automatically' $false
 }
 
 $sections['real'] = {

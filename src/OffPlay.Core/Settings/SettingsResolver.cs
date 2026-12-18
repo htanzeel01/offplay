@@ -11,6 +11,8 @@ public sealed class SessionOverrides
 
     public bool? AutoSkipCredits { get; set; }
 
+    public bool? AutoSkipRecap { get; set; }
+
     public bool? AutoNext { get; set; }
 }
 
@@ -41,6 +43,7 @@ public sealed class SettingsResolver
             {
                 AutoSkipIntro = series.AutoSkipIntro,
                 AutoSkipCredits = series.AutoSkipCredits,
+                AutoSkipRecap = series.AutoSkipRecap,
                 AutoNext = series.AutoNext,
                 UpNextCountdownSeconds = series.UpNextCountdownSeconds,
                 SkipIntroInFirstEpisodeOfSeason = series.SkipIntroInFirstEpisodeOfSeason,
@@ -56,6 +59,7 @@ public sealed class SettingsResolver
             {
                 AutoSkipIntro = session.AutoSkipIntro ?? result.AutoSkipIntro,
                 AutoSkipCredits = session.AutoSkipCredits ?? result.AutoSkipCredits,
+                AutoSkipRecap = session.AutoSkipRecap ?? result.AutoSkipRecap,
                 AutoNext = session.AutoNext ?? result.AutoNext,
             };
         }

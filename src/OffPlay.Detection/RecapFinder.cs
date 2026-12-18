@@ -27,7 +27,7 @@ public readonly record struct RecapSpan(double Start, double End, int Frames);
 public static class RecapFinder
 {
     /// <summary>Raised when the method changes, so stored answers are worked out again.</summary>
-    public const int Version = 2; // 2: a recap before the intro is looked for too
+    public const int Version = 3; // 2: a recap before the intro is looked for too; 3: answers from before detection finished are dropped
 
     public const int FrameWidth = 9;
     public const int FrameHeight = 8;
